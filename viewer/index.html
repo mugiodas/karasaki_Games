@@ -456,6 +456,28 @@ input,select,textarea{font-size:16px}
 #ppBody .sheet .grid td,#ppBody .sheet .grid th{border:1px solid #bbb;padding:0;height:13pt;text-align:center;font-size:7.5pt;color:#666;min-width:11pt}
 #ppBody .sheet .pname{font-size:14pt;font-weight:700}
 #ppBody .sheet .kana{font-size:8.5pt;color:#444}
+/* ===== official results report (rep- scope; preview) ===== */
+#ppBody .sheet .rep-kicker{font-size:10pt;letter-spacing:.35em;color:#12a5e5;font-weight:700}
+#ppBody .sheet .rep-title{font-size:24pt;font-weight:800;margin:2pt 0 0}
+#ppBody .sheet .rep-rule{border-bottom:3pt solid #12a5e5;margin:5pt 0 10pt}
+#ppBody .sheet .rep-meta{font-size:11pt;margin-bottom:2pt}
+#ppBody .sheet .rep-evmeta{font-size:10pt;color:#333;margin-top:6pt}
+#ppBody .sheet .rep-h{background:#000;color:#fff;font-size:11.5pt;font-weight:700;padding:4pt 8pt;margin:14pt 0 6pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#ppBody .sheet .rep-no{color:#12a5e5;margin-right:8pt}
+#ppBody .sheet .rep-band{background:#000;color:#fff;padding:6pt 9pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#ppBody .sheet .rep-bname{font-size:14pt;font-weight:700}
+#ppBody .sheet .rep-bfmt{font-size:9.5pt;margin-left:8pt}
+#ppBody .sheet .rep-sub{font-size:11pt;font-weight:700;border-left:4pt solid #12a5e5;padding-left:6pt;margin:12pt 0 4pt}
+#ppBody .sheet .rep-tbl{font-size:10.5pt}
+#ppBody .sheet .rep-tbl th{border-bottom:1.5pt solid #000}
+#ppBody .sheet .rep-rh td{background:#eee;font-weight:700}
+#ppBody .sheet .rep-vs{text-align:center;color:#555;width:22pt}
+#ppBody .sheet .rep-score{white-space:nowrap}
+#ppBody .sheet .rep-aff{font-size:9pt;color:#333}
+#ppBody .sheet .rep-note{color:#444}
+#ppBody .sheet .rep-legend{font-size:9.5pt;line-height:1.7}
+#ppBody .sheet .rep-gen{font-size:9pt;color:#555;margin-top:10pt;text-align:right}
+#ppBody .sheet .rep-foot{margin-top:16pt;border-top:1px solid #999;padding-top:5pt;font-size:8.5pt;color:#555;text-align:center}
 /* ===== certificates (pre-printed A3 paper: text + seal only) ===== */
 .certpage{width:297mm;height:420mm;position:relative;overflow:hidden;background:#fff;color:#000;flex:none;page:certA3}
 @page certA3{size:A3 portrait;margin:0}
@@ -480,6 +502,27 @@ input,select,textarea{font-size:16px}
   .sheet .grid td,.sheet .grid th{border:1px solid #bbb;padding:0;height:13pt;text-align:center;font-size:7.5pt;color:#666;min-width:11pt}
   .sheet .pname{font-size:14pt;font-weight:700}
   .sheet .kana{font-size:8.5pt;color:#444}
+  .sheet .rep-kicker{font-size:10pt;letter-spacing:.35em;color:#12a5e5;font-weight:700}
+  .sheet .rep-title{font-size:24pt;font-weight:800;margin:2pt 0 0}
+  .sheet .rep-rule{border-bottom:3pt solid #12a5e5;margin:5pt 0 10pt}
+  .sheet .rep-meta{font-size:11pt;margin-bottom:2pt}
+  .sheet .rep-evmeta{font-size:10pt;color:#333;margin-top:6pt}
+  .sheet .rep-h{background:#000;color:#fff;font-size:11.5pt;font-weight:700;padding:4pt 8pt;margin:14pt 0 6pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .sheet .rep-no{color:#12a5e5;margin-right:8pt}
+  .sheet .rep-band{background:#000;color:#fff;padding:6pt 9pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .sheet .rep-bname{font-size:14pt;font-weight:700}
+  .sheet .rep-bfmt{font-size:9.5pt;margin-left:8pt}
+  .sheet .rep-sub{font-size:11pt;font-weight:700;border-left:4pt solid #12a5e5;padding-left:6pt;margin:12pt 0 4pt}
+  .sheet .rep-tbl{font-size:10.5pt}
+  .sheet .rep-tbl th{border-bottom:1.5pt solid #000}
+  .sheet .rep-rh td{background:#eee;font-weight:700}
+  .sheet .rep-vs{text-align:center;color:#555;width:22pt}
+  .sheet .rep-score{white-space:nowrap}
+  .sheet .rep-aff{font-size:9pt;color:#333}
+  .sheet .rep-note{color:#444}
+  .sheet .rep-legend{font-size:9.5pt;line-height:1.7}
+  .sheet .rep-gen{font-size:9pt;color:#555;margin-top:10pt;text-align:right}
+  .sheet .rep-foot{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #999;padding-top:5pt;font-size:8.5pt;color:#555;text-align:center}
 }
 @media print{ .sidebar,.topbar,.bottombar,.noprint{display:none!important} .main{padding:0} body{background:#fff;color:#000} body::before{display:none} .card,.match,.ttwrap{box-shadow:none} .hero-band{box-shadow:none} .hero-band::after{display:none} .ghostnum,.hero-ghost{display:none} h2{background:none;color:#000;clip-path:none} h2::before{content:none;color:#000} }
 /* ============================================================
@@ -7433,7 +7476,7 @@ function vConfig(){
     '<div style="margin-top:14px"><strong>公式結果レポート</strong>' +
     '<div class="sub">順位・リーグ順位表・全試合の結果をまとめた、配布・保管用の印刷レポートです。順位が決まっていない種目は「進行中」として、途中までの順位表と結果をそのまま出します（順位を勝手に作ることはありません）。</div>' +
     '<div class="row" style="margin-top:6px"><select id="rep-ev"><option value="all">全種目</option>' + state.events.map(function(ev){ return '<option value="' + ev.id + '">' + esc(ev.name) + '</option>'; }).join("") + '</select>' +
-    '<button class="btn ghost small" onclick="printResultsReport()">レポートを印刷</button></div></div>');
+    '<button class="btn ghost small" onclick="printResultsReport()">レポートを印刷</button></div><div class="sub" style="margin-top:6px">印刷ダイアログで「PDFに保存」を選ぶと、配布用PDFとして保存できます。</div></div>');
   var snaps = snapshotsForCurrent();
   var trash = (state.trash || []).filter(function(t){ return Date.now() - t.ts < 30 * 864e5; });
   h += cfgSection("data", "データとバックアップ", '<div class="sub">困ったときの復旧と、次の大会の準備に使います。</div>' +
@@ -8049,17 +8092,182 @@ function printAwards(evId){
   var records = list.map(function(x){ return shojoRecord(awardData(ev, x[0], x[1], x[2]), false); });
   presentShojoFile(records, "awards-" + ev.id + "-shojo.html", "賞状（横書き）— " + ev.name);
 }
-// ===== official results report (audit P-10) =====
-// One printable document: a header (tournament name, dates,
-// venue), then per event the placements, the league standings
-// tables, the gekokujo records table, and every match result in
-// a compact list. Placements are derived exactly like the
-// certificate flow (printAwards) derives them — decided block
-// winners, bracket champion / runner-up / 3rd place, challenge
-// champion — and are NEVER invented: an event whose placements
-// are not decided gets a 進行中 note and its standings/results
-// are printed as they stand. Printing goes through the same
-// showPrintPreview / printArea mechanism as the referee sheets.
+// ===== official results report (audit P-10) — distribution layout, batch 8 =====
+// A self-contained document for handing out (PDF via the print
+// dialog): a cover sheet — tournament name in large type, dates,
+// venue, organizer, a summary table of every event's decided
+// placements, a notation legend, a generated stamp — then one
+// detail sheet per event: placements, per-block league standings
+// AND full match lists, bracket results round by round, and the
+// gekokujo records table. Placements reuse the certificate
+// decision logic (reportPlacements mirrors printAwards, plus the
+// quarter-final losers as ベスト8 once every quarter-final is
+// decided) and are NEVER invented: an undecided event is marked
+// 進行中 and its tables print as they stand. Scores are written
+// from the winner's side as 2-0（21-15, 21-10）; walkovers,
+// disqualifications and retirements are written as words, and
+// the winner's name is bold in every result list. Names always
+// carry their affiliation; a doubles pair's two players get one
+// line each. All classes are rep- prefixed and the download
+// file uses REPORT_FILE_CSS (SHEET_FILE_CSS + the rep rules +
+// @page A4/12mm with a page counter), so referee sheets and
+// certificates keep their own styling untouched. The in-app
+// print path prints the same markup through #printArea.
+var REPORT_FILE_CSS = SHEET_FILE_CSS +
+  '@page{size:A4;margin:12mm;@bottom-center{content:counter(page);font-size:9pt;color:#666}}' +
+  '.sheet .rep-kicker{font-size:10pt;letter-spacing:.35em;color:#12a5e5;font-weight:700}' +
+  '.sheet .rep-title{font-size:24pt;font-weight:800;margin:2pt 0 0}' +
+  '.sheet .rep-rule{border-bottom:3pt solid #12a5e5;margin:5pt 0 10pt}' +
+  '.sheet .rep-meta{font-size:11pt;margin-bottom:2pt}' +
+  '.sheet .rep-evmeta{font-size:10pt;color:#333;margin-top:6pt}' +
+  '.sheet .rep-h{background:#000;color:#fff;font-size:11.5pt;font-weight:700;padding:4pt 8pt;margin:14pt 0 6pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+  '.sheet .rep-no{color:#12a5e5;margin-right:8pt}' +
+  '.sheet .rep-band{background:#000;color:#fff;padding:6pt 9pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+  '.sheet .rep-bname{font-size:14pt;font-weight:700}' +
+  '.sheet .rep-bfmt{font-size:9.5pt;margin-left:8pt}' +
+  '.sheet .rep-sub{font-size:11pt;font-weight:700;border-left:4pt solid #12a5e5;padding-left:6pt;margin:12pt 0 4pt}' +
+  '.sheet .rep-tbl{font-size:10.5pt}' +
+  '.sheet .rep-tbl th{border-bottom:1.5pt solid #000}' +
+  '.sheet .rep-rh td{background:#eee;font-weight:700}' +
+  '.sheet .rep-vs{text-align:center;color:#555;width:22pt}' +
+  '.sheet .rep-score{white-space:nowrap}' +
+  '.sheet .rep-aff{font-size:9pt;color:#333}' +
+  '.sheet .rep-note{color:#444}' +
+  '.sheet .rep-legend{font-size:9.5pt;line-height:1.7}' +
+  '.sheet .rep-gen{font-size:9pt;color:#555;margin-top:10pt;text-align:right}' +
+  '.sheet .rep-foot{margin-top:16pt;border-top:1px solid #999;padding-top:5pt;font-size:8.5pt;color:#555;text-align:center}' +
+  '@media print{.sheet .rep-foot{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #999;padding-top:5pt;font-size:8.5pt;color:#555;text-align:center}}';
+// --- name / affiliation cells -------------------------------------
+// A doubles entry is one participant whose name joins the two
+// players with ・; the affiliation field may join two affiliations
+// the same way. Aligned pairs render per player; a shared
+// affiliation renders once.
+function repPairParts(name, aff){
+  var names = String(name == null ? "" : name).split("・").map(function(s){ return s.trim(); }).filter(Boolean);
+  var affs = String(aff == null ? "" : aff).split("・").map(function(s){ return s.trim(); });
+  if (names.length > 1 && affs.length === names.length){
+    var same = affs.every(function(a){ return a === affs[0]; });
+    if (!same) return { names: names, affs: affs, aff: "" };
+    return { names: names, affs: null, aff: affs[0] || "" };
+  }
+  return { names: names, affs: null, aff: String(aff == null ? "" : aff) };
+}
+function repNameAffHTML(name, aff){
+  var pp = repPairParts(name, aff);
+  var lines = pp.names.map(function(nm, i){
+    var s = esc(nm);
+    if (pp.affs && pp.affs[i]) s += '<span class="rep-aff">（' + esc(pp.affs[i]) + '）</span>';
+    return s;
+  });
+  var h = lines.join("<br>");
+  if (!pp.affs && pp.aff) h += '<span class="rep-aff">（' + esc(pp.aff) + '）</span>';
+  return h;
+}
+function repNameOnlyHTML(name){
+  return repPairParts(name, "").names.map(function(nm){ return esc(nm); }).join("<br>");
+}
+function repAffOnlyHTML(name, aff){
+  var pp = repPairParts(name, aff);
+  if (pp.affs) return pp.affs.map(function(a){ return esc(a); }).join("<br>");
+  return esc(pp.aff || "");
+}
+function repSideHTML(ev, pid, isWinner){
+  var inner;
+  if (!pid) inner = "未定";
+  else if (pid === "BYE") inner = "（不戦勝）";
+  else inner = repNameAffHTML(playerName(ev, pid), playerAff(ev, pid));
+  return isWinner ? '<strong class="rep-win">' + inner + "</strong>" : inner;
+}
+// --- score notation -------------------------------------------------
+// "2-0（21-15, 21-10）": games won-lost from the WINNER's side,
+// then each game's points in order, flipped to the winner's side
+// as well. A note word (不戦勝 / 失格 / 途中棄権 / 引き分け /
+// 対象外) replaces or follows the score per the stored record; a
+// scoreless walkover never grows an invented game score.
+function repScoreText(ev, m, r, pl){
+  if (!r) return "";
+  if (r.skip) return "対象外";
+  var word = r.note === "wo" ? "不戦勝" : r.note === "dq" ? "失格" : r.note === "retire" ? "途中棄権" : r.note === "draw" ? "引き分け" : "";
+  if (ev.teamComp){
+    var cnt = "";
+    if (r.subs && pl && pl.p1 && pl.p2){
+      var a = 0, b = 0;
+      r.subs.forEach(function(w){ if (w === pl.p1) a++; else if (w === pl.p2) b++; });
+      if (a || b) cnt = a + "-" + b;
+    }
+    return [cnt, word].filter(Boolean).join("　");
+  }
+  var games = parseScore(r.score || "");
+  if (games){
+    var st = scoreStats(games);
+    var flip = !!(r.winner && pl && r.winner === pl.p2);
+    var parts = games.map(function(g){ return flip ? g[1] + "-" + g[0] : g[0] + "-" + g[1]; });
+    var head = "";
+    if (r.winner && pl && (r.winner === pl.p1 || r.winner === pl.p2)) head = (flip ? st.g2 : st.g1) + "-" + (flip ? st.g1 : st.g2);
+    return (head ? head : "") + "（" + parts.join(", ") + "）" + (word ? " " + word : "");
+  }
+  if (r.score) return String(r.score) + (word ? " " + word : "");
+  if (word) return word;
+  if (pl && (pl.p1 === "BYE" || pl.p2 === "BYE") && r.winner) return "不戦勝";
+  if (r.winner) return "—";
+  return "";
+}
+function repRoundLabel(round, maxRound){
+  if (round === maxRound) return "決勝";
+  if (round === maxRound - 1) return "準決勝";
+  if (round === maxRound - 2) return "準々決勝";
+  return round + "回戦";
+}
+// One result table: a header row per round label, then one row
+// per match (side / vs / side / score), the winner bold.
+function repMatchTableHTML(ev, matches, labelFn, courtCol){
+  if (!matches.length) return '<div class="rep-note">試合がまだありません</div>';
+  var all = allMatches(ev);
+  var cols = courtCol ? 5 : 4;
+  var h = '<table class="rep-tbl rep-matches"><tr>' + (courtCol ? "<th>コート</th>" : "") + "<th>対戦</th><th></th><th>対戦</th><th>スコア</th></tr>";
+  var last = null;
+  matches.forEach(function(m){
+    var lab = labelFn(m);
+    if (lab !== last){ h += '<tr class="rep-rh"><td colspan="' + cols + '">' + esc(lab) + "</td></tr>"; last = lab; }
+    var pl = matchPlayers(ev, m, all);
+    var r = state.results[m.id];
+    h += "<tr>" + (courtCol ? "<td>" + m.court + "コート</td>" : "") +
+      "<td>" + repSideHTML(ev, pl.p1, !!(r && r.winner && r.winner === pl.p1)) + "</td>" +
+      '<td class="rep-vs">vs</td>' +
+      "<td>" + repSideHTML(ev, pl.p2, !!(r && r.winner && r.winner === pl.p2)) + "</td>" +
+      '<td class="rep-score">' + esc(repScoreText(ev, m, r, pl)) + "</td></tr>";
+  });
+  return h + "</table>";
+}
+function repBracketTableHTML(ev, tms){
+  var main = tms.filter(function(m){ return !m.thirdPlace; });
+  var maxR = main.length ? Math.max.apply(null, main.map(function(m){ return m.round; })) : 0;
+  var sorted = tms.slice().sort(function(a, b){
+    var ra = a.thirdPlace ? maxR + 0.5 : a.round, rb = b.thirdPlace ? maxR + 0.5 : b.round;
+    return (ra - rb) || ((a.idx || 0) - (b.idx || 0));
+  });
+  return repMatchTableHTML(ev, sorted, function(m){ return m.thirdPlace ? "3位決定戦" : repRoundLabel(m.round, maxR); }, false);
+}
+// --- placements -----------------------------------------------------
+// The losers of the quarter-final round, once every quarter-final
+// is decided — the only "best 8" the bracket itself proves.
+function repBest8(ev, ms, tl){
+  var main = ms.filter(function(m){ return !m.thirdPlace; });
+  if (!main.length) return [];
+  var maxR = Math.max.apply(null, main.map(function(m){ return m.round; }));
+  if (maxR < 3) return [];
+  var qfs = main.filter(function(m){ return m.round === maxR - 2; });
+  if (qfs.length < 2) return [];
+  var out = [];
+  for (var i = 0; i < qfs.length; i++){
+    var r = state.results[qfs[i].id];
+    if (!r || !r.winner) return [];
+    var pl = matchPlayers(ev, qfs[i], null);
+    var loser = r.winner === pl.p1 ? pl.p2 : pl.p1;
+    if (loser && loser !== "BYE") out.push({ place: "ベスト8", pid: loser, tier: tl });
+  }
+  return out;
+}
 function reportPlacements(ev){
   var list = [];
   if (ev.format === "league"){
@@ -8083,6 +8291,7 @@ function reportPlacements(ev){
     if (runner && runner !== "BYE") list.push({ place: "準優勝", pid: runner, tier: tl });
     var third = thirdPlaceOf(ev, tier);
     if (third && third !== "BYE") list.push({ place: "第3位", pid: third, tier: tl });
+    list = list.concat(repBest8(ev, tms, tl));
   });
   if (ev.challengeUntil && (ev.format === "tournament" || ev.format === "league2")){
     var cch = challengeChampion(ev);
@@ -8093,6 +8302,7 @@ function reportPlacements(ev){
       var crun = cpl.p1 === cch ? cpl.p2 : cpl.p1;
       list.push({ place: "優勝", pid: cch, tier: "チャレンジトーナメント" });
       if (crun && crun !== "BYE") list.push({ place: "準優勝", pid: crun, tier: "チャレンジトーナメント" });
+      list = list.concat(repBest8(ev, cms, "チャレンジトーナメント"));
     }
   }
   if (!list.length){
@@ -8104,13 +8314,54 @@ function reportPlacements(ev){
   }
   return list;
 }
-function reportMatchLabel(ev, m){
-  if (m.kind === "geko") return "第" + m.round + "ラウンド " + m.court + "コート";
-  if (m.kind === "league") return (m.blockName || "") + "ブロック";
-  if (m.challenge) return "チャレンジ R" + m.round;
-  if (m.thirdPlace) return "3位決定戦";
-  return (m.tier === "lower" ? "下位" : "上位") + " R" + m.round;
+function repPlacesHTML(ev, places){
+  return '<table class="rep-tbl rep-places"><tr><th>順位</th><th>選手</th><th>所属</th><th>区分</th></tr>' +
+    places.map(function(x){
+      var d = awardData(ev, x.place, x.pid, x.tier);
+      return "<tr><td>" + esc(x.place) + "</td><td>" + repNameOnlyHTML(d.name) + "</td><td>" + repAffOnlyHTML(d.name, d.aff) + "</td><td>" + esc(x.tier || "") + "</td></tr>";
+    }).join("") + "</table>";
 }
+function reportFootHTML(){
+  return '<div class="rep-foot">' + esc(state.meta.name || "大会") + "　公式結果</div>";
+}
+// --- cover sheet ----------------------------------------------------
+function reportCoverHTML(evs){
+  var name = state.meta.name || "大会";
+  var dates = metaDates().filter(Boolean).join(" ・ ");
+  var metaLine = [dates, state.meta.venue || "", state.meta.organizer ? "主催：" + state.meta.organizer : ""].filter(Boolean).join("　");
+  var h = '<section class="sheet rep">';
+  h += '<div class="rep-kicker">公式結果レポート</div><div class="rep-title">' + esc(name) + '</div><div class="rep-rule"></div>';
+  if (metaLine) h += '<div class="rep-meta">' + esc(metaLine) + "</div>";
+  h += '<h3 class="rep-h"><span class="rep-no">01</span>入賞者一覧</h3>';
+  if (evs.length){
+    h += '<table class="rep-tbl rep-summary"><tr><th>種目</th><th>優勝</th><th>準優勝</th><th>3位</th></tr>' + evs.map(function(ev){
+      if (ev.format === "gekokujo") return "<tr><td>" + esc(ev.name) + '</td><td colspan="3" class="rep-note">下克上（順位なし ― 記録は種目別詳細に記載）</td></tr>';
+      var places = reportPlacements(ev);
+      if (!places.length) return "<tr><td>" + esc(ev.name) + '</td><td colspan="3" class="rep-note">進行中</td></tr>';
+      var tiers = {}; places.forEach(function(x){ tiers[x.tier || ""] = 1; });
+      var multi = Object.keys(tiers).length > 1;
+      function cell(place){
+        var xs = places.filter(function(x){ return x.place === place; });
+        if (!xs.length) return "—";
+        return xs.map(function(x){
+          var d = awardData(ev, x.place, x.pid, x.tier);
+          return (multi && x.tier ? esc(x.tier) + "：" : "") + repNameAffHTML(d.name, d.aff);
+        }).join("<br>");
+      }
+      return "<tr><td>" + esc(ev.name) + "</td><td>" + cell("優勝") + "</td><td>" + cell("準優勝") + "</td><td>" + cell("第3位") + "</td></tr>";
+    }).join("") + "</table>";
+  } else {
+    h += '<div class="rep-note">対象の種目がありません</div>';
+  }
+  h += '<h3 class="rep-h"><span class="rep-no">02</span>凡例</h3>' +
+    '<div class="rep-legend">スコアは「勝者のゲーム数 ― 敗者のゲーム数（各ゲームのポイント）」の順に記し、勝者は太字で示します。<br>' +
+    "不戦勝：相手の棄権などにより、試合を行わずに勝ちとなったもの。　失格：大会の規定により失格となったもの。　途中棄権：試合の途中で棄権したもの。　対象外：同一所属同士などの理由で対戦を行わない試合。</div>";
+  var now = new Date();
+  h += '<div class="rep-gen">作成：' + now.getFullYear() + "年" + (now.getMonth() + 1) + "月" + now.getDate() + "日 " + ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2) + "</div>";
+  h += reportFootHTML();
+  return h + "</section>";
+}
+// --- gekokujo records ------------------------------------------------
 function reportGekoHTML(ev){
   var stats = gekoPlayerStats(ev);
   var assign = gekoReplay(ev).assign;
@@ -8119,71 +8370,82 @@ function reportGekoHTML(ev){
   var rows = ev.participants.map(function(p){
     var s = stats[p.id] || { w: 0, l: 0, games: 0, waitCount: 0 };
     var court = assign ? (assign[p.id] || 0) : (lastCourt[p.id] || 0);
-    return { name: playerName(ev, p.id), court: court, w: s.w, l: s.l, games: s.games, waits: s.waitCount };
+    return { pid: p.id, court: court, w: s.w, l: s.l, games: s.games, waits: s.waitCount };
   });
   rows.sort(function(a, b){ return ((a.court || 99) - (b.court || 99)) || (b.w - a.w) || (a.waits - b.waits); });
-  return '<h3>記録</h3><table><tr><th>選手</th><th>現在コート</th><th>勝</th><th>負</th><th>試合数</th><th>待機回数</th></tr>' +
+  return '<table class="rep-tbl rep-records"><tr><th>選手</th><th>所属</th><th>勝</th><th>負</th><th>試合数</th><th>待機回数</th><th>最終コート</th></tr>' +
     rows.map(function(r){
-      return '<tr><td>' + esc(r.name) + '</td><td>' + (r.court ? r.court + "コート" : "待機") + '</td><td>' + r.w + '</td><td>' + r.l + '</td><td>' + r.games + '</td><td>' + r.waits + '</td></tr>';
-    }).join("") + '</table>';
+      return "<tr><td>" + repNameOnlyHTML(playerName(ev, r.pid)) + "</td><td>" + repAffOnlyHTML(playerName(ev, r.pid), playerAff(ev, r.pid)) + "</td><td>" + r.w + "</td><td>" + r.l + "</td><td>" + r.games + "</td><td>" + r.waits + "</td><td>" + (r.court ? r.court + "コート" : "待機") + "</td></tr>";
+    }).join("") + "</table>";
 }
+// --- per-event detail sheet ------------------------------------------
 function reportEventHTML(ev){
-  var h = '<section class="sheet"><h2>' + esc(ev.name) + '（' + esc(formatLabel(ev)) + '）</h2>';
+  var h = '<section class="sheet rep"><div class="rep-band"><span class="rep-bname">' + esc(ev.name) + '</span><span class="rep-bfmt">' + esc(formatLabel(ev)) + "</span></div>";
+  if (metaDates().filter(Boolean).length){
+    var dayLine = dayLabel(evDay(ev));
+    if (evTourDay(ev) !== evDay(ev)) dayLine += "（トーナメント：" + dayLabel(evTourDay(ev)) + "）";
+    h += '<div class="rep-evmeta">' + esc(dayLine) + "</div>";
+  }
+  var sec = 0;
+  function h3(title){ sec += 1; return '<h3 class="rep-h"><span class="rep-no">' + ("0" + sec).slice(-2) + "</span>" + esc(title) + "</h3>"; }
   if (ev.format === "gekokujo"){
+    h += h3("記録");
     h += reportGekoHTML(ev);
+    h += h3("試合結果");
+    h += repMatchTableHTML(ev, gekoMatchesOf(ev), function(m){ return "第" + m.round + "ラウンド"; }, true);
+    return h + reportFootHTML() + "</section>";
+  }
+  var places = reportPlacements(ev);
+  if (places.length){
+    h += h3("入賞者");
+    h += repPlacesHTML(ev, places);
   } else {
-    var places = reportPlacements(ev);
-    if (places.length){
-      h += '<h3>順位</h3><table><tr><th>順位</th><th>選手</th><th>所属</th><th>区分</th></tr>' +
-        places.map(function(x){
-          var d = awardData(ev, x.place, x.pid, x.tier);
-          return '<tr><td>' + esc(x.place) + '</td><td>' + esc(d.name) + '</td><td>' + esc(d.aff || "") + '</td><td>' + esc(x.tier || "") + '</td></tr>';
-        }).join("") + '</table>';
-    } else {
-      h += '<div>順位は未確定です（進行中）。順位表と試合結果は、現在の途中経過をそのまま表示しています。</div>';
-    }
-    if (ev.format !== "tournament"){
-      var lms = leagueMatchList(ev);
-      leagueBlocks(ev).forEach(function(block, bi){
-        var rank = blockRanking(ev, bi, lms);
-        var st = blockStandings(block, lms.filter(function(m){ return m.block === bi; }), state.results, walkoverMode());
-        var byPid = {}; st.rows.forEach(function(r){ byPid[r.pid] = r; });
-        h += '<h3>' + String.fromCharCode(65 + bi) + 'ブロック 順位表' + (rank.decided ? "" : "（進行中）") + '</h3>' +
-          '<table><tr><th>順位</th><th>選手</th><th>勝</th><th>負</th><th>ゲーム差</th><th>P差</th></tr>' +
-          rank.order.map(function(pid, i){
-            var r = byPid[pid] || { w: 0, l: 0, gd: 0, pd: 0 };
-            return '<tr><td>' + (i + 1) + '</td><td>' + esc(playerName(ev, pid)) + '</td><td>' + r.w + '</td><td>' + r.l + '</td><td>' + (r.gd > 0 ? "+" : "") + r.gd + '</td><td>' + (r.pd > 0 ? "+" : "") + r.pd + '</td></tr>';
-          }).join("") + '</table>';
-      });
+    h += '<div class="rep-note" style="margin-top:8pt">順位は未確定です（進行中）。順位表と試合結果は、現在の途中経過をそのまま表示しています。</div>';
+  }
+  var lms = leagueMatchList(ev);
+  if (ev.format !== "tournament" && leagueBlocks(ev).length){
+    h += h3("リーグ順位表・試合結果");
+    leagueBlocks(ev).forEach(function(block, bi){
+      var rank = blockRanking(ev, bi, lms);
+      var bms = lms.filter(function(m){ return m.block === bi; });
+      var st = blockStandings(block, bms, state.results, walkoverMode());
+      var byPid = {}; st.rows.forEach(function(r){ byPid[r.pid] = r; });
+      h += '<h4 class="rep-sub">' + String.fromCharCode(65 + bi) + "ブロック 順位表" + (rank.decided ? "" : "（進行中）") + "</h4>";
+      h += '<table class="rep-tbl rep-standings"><tr><th>順位</th><th>選手</th><th>所属</th><th>勝</th><th>負</th><th>ゲーム差</th><th>P差</th></tr>' +
+        rank.order.map(function(pid, i){
+          var r = byPid[pid] || { w: 0, l: 0, gd: 0, pd: 0 };
+          return "<tr><td>" + (i + 1) + "</td><td>" + repNameOnlyHTML(playerName(ev, pid)) + "</td><td>" + repAffOnlyHTML(playerName(ev, pid), playerAff(ev, pid)) + "</td><td>" + r.w + "</td><td>" + r.l + "</td><td>" + (r.gd > 0 ? "+" : "") + r.gd + "</td><td>" + (r.pd > 0 ? "+" : "") + r.pd + "</td></tr>";
+        }).join("") + "</table>";
+      h += '<h4 class="rep-sub">' + String.fromCharCode(65 + bi) + "ブロック 試合結果</h4>";
+      h += repMatchTableHTML(ev, bms.slice().sort(function(a, b){ return (a.round - b.round) || (a.id < b.id ? -1 : 1); }), function(m){ return "第" + m.round + "回戦"; }, false);
+    });
+  }
+  ["upper", "lower"].forEach(function(tier){
+    if (tier === "lower" && ev.format !== "league2") return;
+    var tms = tournamentMatches(ev, tier, lms);
+    if (!tms.length) return;
+    var tl = ev.format === "team" ? "決勝トーナメント" : (tier === "lower" ? "下位トーナメント" : "上位トーナメント");
+    h += h3(tl + " 試合結果");
+    h += repBracketTableHTML(ev, tms);
+  });
+  if (ev.challengeUntil && (ev.format === "tournament" || ev.format === "league2")){
+    var cms = challengeMatches(ev);
+    if (cms.length){
+      h += h3("チャレンジトーナメント 試合結果");
+      h += repBracketTableHTML(ev, cms);
     }
   }
-  var all = allMatches(ev);
-  var pn = function(pid){ return pid === "BYE" ? "不戦勝" : (pid ? playerName(ev, pid) : "未定"); };
-  var rows = all.map(function(m){
-    var pl = matchPlayers(ev, m, all);
-    var r = state.results[m.id];
-    var note = "";
-    if (r && r.skip) note = "対象外";
-    else if (r && r.note === "wo") note = "不戦勝";
-    else if (r && r.note === "dq") note = "失格";
-    else if (r && r.note === "retire") note = "途中棄権";
-    return '<tr><td>' + esc(reportMatchLabel(ev, m)) + '</td><td>' + esc(pn(pl.p1)) + ' vs ' + esc(pn(pl.p2)) + '</td><td>' + esc(r && r.winner ? pn(r.winner) : "") + '</td><td>' + esc(r ? (r.score || "") : "") + '</td><td>' + note + '</td></tr>';
-  });
-  h += '<h3>試合結果</h3>' + (rows.length ? '<table><tr><th>区分</th><th>対戦</th><th>勝者</th><th>スコア</th><th>備考</th></tr>' + rows.join("") + '</table>' : '<div>試合がまだありません</div>');
-  return h + '</section>';
+  return h + reportFootHTML() + "</section>";
 }
 function resultsReportHTML(evIds){
   var evs = state.events.filter(function(ev){ return !evIds || evIds === "all" || evIds.indexOf(ev.id) >= 0; });
-  var head = [metaDates().filter(Boolean).join(" ・ "), state.meta.venue].filter(Boolean).join("　");
-  var h = '<section class="sheet"><h2>' + esc(state.meta.name || "大会") + '　公式結果レポート</h2>' + (head ? '<div>' + esc(head) + '</div>' : "") + '</section>';
-  if (!evs.length) return h + '<section class="sheet"><div>対象の種目がありません</div></section>';
-  return h + evs.map(function(ev){ return reportEventHTML(ev); }).join("");
+  return reportCoverHTML(evs) + evs.map(function(ev){ return reportEventHTML(ev); }).join("");
 }
 function printResultsReport(){
   if (VIEWER) return;
   var sel = document.getElementById("rep-ev");
   var v = sel ? sel.value : "all";
-  showPrintPreview(resultsReportHTML(v && v !== "all" ? [v] : null), "公式結果レポート — " + (state.meta.name || "大会"), "results-report.html", "", "");
+  showPrintPreview(resultsReportHTML(v && v !== "all" ? [v] : null), "公式結果レポート — " + (state.meta.name || "大会"), (state.meta.name || "大会") + "_公式結果.html", REPORT_FILE_CSS, "");
 }
 // ===CHUNK===
 // ===CHUNK===
