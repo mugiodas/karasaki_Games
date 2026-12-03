@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f4f3" />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131313" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+<link rel="apple-touch-icon" href="./icons/icon.svg" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="バルミューダレシピ" />
+<title>バルミューダ トースター レシピ一覧</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f4f3; --surface:#ffffff; --surface2:#f1f1ef; --ink:#1b1b1b; --muted:#6e6e6a; --faint:#a9a9a4;
+  --line:#e3e3e0; --line2:#cfcfc9;
+  --steam:#38616e; --steam-bg:#e8eff1; --steam-ink:#2f545f;
+  --sala:#a05a30; --sala-bg:#f5ede6; --sala-ink:#7e4522;
+  --both-bg:#e9e7e1; --both-ink:#4a463c;
+  --other-bg:#ededeb; --other-ink:#5a5a56;
+  --accent:#1b1b1b; --accent-ink:#fff;
+  --chip:#fff; --chip-on:#1b1b1b; --chip-on-ink:#fff;
+  --shadow:0 1px 1px rgba(27,27,27,.04),0 2px 6px rgba(27,27,27,.04),0 14px 34px rgba(27,27,27,.05);
+  --shadow-lift:0 1px 1px rgba(27,27,27,.05),0 4px 10px rgba(27,27,27,.05),0 20px 44px rgba(27,27,27,.08);
+  --radius:10px;
+  /* motion system (motion-design / emil-design-eng): one easing family, three durations, no bounce */
+  --ease-out:cubic-bezier(.23,1,.32,1);
+  --ease-sheet:cubic-bezier(.32,.72,0,1);
+  --dur-press:140ms;
+  --dur-ui:200ms;
+  --dur-sheet:280ms;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#131313; --surface:#1d1d1d; --surface2:#262624; --ink:#f2f2f0; --muted:#a9a9a3; --faint:#74746e;
+    --line:#2e2e2c; --line2:#3d3d39;
+    --steam-bg:#1d2f36; --steam-ink:#9fc6d2;
+    --sala-bg:#33241a; --sala-ink:#e0aa7e;
+    --both-bg:#2c2a24; --both-ink:#cfc9b8;
+    --other-bg:#262624; --other-ink:#c9c9c3;
+    --accent:#f2f2f0; --accent-ink:#131313;
+    --chip:#1d1d1d; --chip-on:#f2f2f0; --chip-on-ink:#131313;
+    --shadow:0 1px 1px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.3),0 14px 34px rgba(0,0,0,.32);
+    --shadow-lift:0 1px 1px rgba(0,0,0,.4),0 4px 10px rgba(0,0,0,.35),0 20px 44px rgba(0,0,0,.45);
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;overscroll-behavior:none}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP",-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button,[role="button"],select,input{font-family:inherit}
+button,select,input[type="search"]{min-height:44px}
+*{-webkit-tap-highlight-color:transparent}
+button,select,input,summary,a{touch-action:manipulation}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px 64px}
+
+/* ---- intro ---- */
+.intro{padding:34px 0 6px}
+.intro h1{font-size:clamp(25px,5vw,38px);line-height:1.35;margin:0 0 10px;font-weight:500;letter-spacing:.04em}
+.intro p.lead{margin:0;color:var(--muted);font-size:14.5px;max-width:760px;line-height:1.8}
+.stats{display:flex;flex-wrap:wrap;gap:0;margin:18px 0 4px}
+.stat{padding:2px 16px 2px 0;margin-right:16px;border-right:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.stat:last-child{border-right:0}
+.stat b{font-size:19px;margin-right:3px;color:var(--ink);font-weight:500}
+
+/* guide */
+.guide{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 0}
+@media(max-width:640px){.guide{grid-template-columns:1fr}}
+.guide-card{border-radius:var(--radius);padding:16px 18px;border:1px solid var(--line);background:var(--surface)}
+.guide-card h2{margin:0 0 4px;font-size:15.5px;font-weight:700;display:flex;align-items:center;gap:8px}
+.guide-card p{margin:0;font-size:13.5px;line-height:1.75;color:var(--muted)}
+.guide-card .models{font-size:11.5px;font-weight:700;letter-spacing:.03em;margin-bottom:7px;display:inline-block;padding:2px 8px;border-radius:999px;background:var(--surface2);color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.dot.steam{background:var(--steam)} .dot.sala{background:var(--sala)}
+
+/* ---- sticky search ---- */
+.toolbar{position:sticky;top:0;z-index:30;background:var(--bg);padding:14px 0 10px;margin-top:10px;border-bottom:1px solid var(--line)}
+.searchrow{display:flex;gap:8px}
+.searchbox{flex:1;position:relative}
+.searchbox svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:19px;height:19px;color:var(--faint);pointer-events:none}
+.searchbox input{width:100%;height:50px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);color:var(--ink);font-size:16px;padding:0 42px 0 42px;outline:none;transition:border-color var(--dur-ui) var(--ease-out),box-shadow var(--dur-ui) var(--ease-out)}
+.searchbox input:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(127,127,127,.14)}
+.clearbtn{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:transparent;color:var(--muted);font-size:20px;cursor:pointer;border-radius:8px;display:none;align-items:center;justify-content:center;transition:color var(--dur-ui) var(--ease-out),background-color var(--dur-ui) var(--ease-out)}
+.clearbtn:active{transform:translateY(-50%) scale(.98)}
+.clearbtn.show{display:flex}
+select.sortsel{height:50px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);color:var(--ink);font-size:14px;padding:0 10px;max-width:150px;transition:border-color var(--dur-ui) var(--ease-out)}
+select.sortsel:focus{border-color:var(--ink)}
+@media(max-width:560px){select.sortsel{max-width:104px;font-size:12.5px;padding:0 6px}.filterbtn{padding:0 10px;font-size:13px}}
+.filters{margin-top:10px}
+.frow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.frow + .frow{margin-top:14px}
+.flabel{font-size:12px;font-weight:700;color:var(--muted);width:64px;flex:none;white-space:nowrap}
+input[type="search"]::-webkit-search-cancel-button{display:none}
+.chip{border:1px solid var(--line2);background:var(--chip);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:13.5px;font-weight:500;cursor:pointer;min-height:38px;display:inline-flex;align-items:center;gap:5px;transition:background-color 160ms var(--ease-out),color 160ms var(--ease-out),border-color 160ms var(--ease-out),transform var(--dur-press) var(--ease-out)}
+.chip .n{font-size:11.5px;color:var(--muted);font-weight:700}
+.chip[aria-pressed="true"]{background:var(--chip-on);color:var(--chip-on-ink);border-color:var(--chip-on)}
+.chip[aria-pressed="true"] .n{color:inherit;opacity:.7}
+.ingrow{display:flex;gap:6px;flex-wrap:wrap}
+.resultline{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 10px;gap:10px;flex-wrap:wrap}
+.resultline .count{font-size:14px;color:var(--muted)}
+.resultline .count b{color:var(--ink);font-size:18px;font-weight:500}
+.resetlink{border:0;background:none;color:var(--muted);text-decoration:underline;font-size:13px;cursor:pointer;padding:8px 4px;min-height:36px}
+
+/* ---- filter button / active chips ---- */
+.filterbtn{height:50px;flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:8px;padding:0 14px;font-size:14px;font-weight:700;cursor:pointer;transition:transform var(--dur-press) var(--ease-out),border-color var(--dur-ui) var(--ease-out),background-color var(--dur-ui) var(--ease-out)}
+.filterbtn:active{transform:scale(.97)}
+.fbadge{background:var(--ink);color:var(--bg);font-size:11px;font-weight:700;min-width:20px;height:20px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
+.fbadge[hidden]{display:none}
+.activebar{margin-top:8px}
+.activebar[hidden]{display:none}
+.activechips{display:flex;gap:6px;flex-wrap:wrap}
+.achip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line2);background:var(--surface2);color:var(--ink);border-radius:999px;padding:5px 8px 5px 12px;font-size:12.5px;font-weight:700;cursor:pointer;min-height:32px;transition:transform var(--dur-press) var(--ease-out),background-color var(--dur-ui) var(--ease-out),border-color var(--dur-ui) var(--ease-out);animation:chipIn 180ms var(--ease-out) backwards}
+@keyframes chipIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+.achip span{font-size:15px;color:var(--muted);line-height:1}
+.achip:active{transform:scale(.95)}
+.chip:active{transform:scale(.96)}
+
+/* ---- always-visible quick function toggles ---- */
+.quickrow{display:flex;gap:6px;margin-top:8px}
+.qchip{min-height:32px;padding:5px 12px;font-size:12.5px}
+
+/* ---- guide (collapsible) ---- */
+.guide-details{margin:16px 0 4px}
+.guide-details summary{cursor:pointer;font-weight:700;font-size:14.5px;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none}
+.guide-details summary::-webkit-details-marker{display:none}
+.guide-details summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin-left:auto;flex:none;transition:transform var(--dur-ui) var(--ease-out)}
+.guide-details[open ] summary::after{transform:rotate(225deg)}
+
+/* ---- bottom sheet ---- */
+.sheet-backdrop{position:fixed;inset:0;background:rgba(20,20,20,.48);opacity:0;visibility:hidden;transition:opacity var(--dur-sheet) var(--ease-out),visibility 0s linear var(--dur-sheet);z-index:55}
+.sheet-backdrop.open{opacity:1;visibility:visible;transition:opacity var(--dur-sheet) var(--ease-out),visibility 0s}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--surface);border-radius:16px 16px 0 0;max-height:86dvh;display:flex;flex-direction:column;transform:translateY(105%);visibility:hidden;transition:transform var(--dur-sheet) var(--ease-sheet),visibility 0s linear var(--dur-sheet);box-shadow:0 -14px 44px rgba(0,0,0,.28)}
+.sheet.open{transform:translateY(0);visibility:visible;transition:transform var(--dur-sheet) var(--ease-sheet),visibility 0s}
+@media(min-width:700px){.sheet{left:50%;right:auto;width:640px;max-width:94vw;transform:translate(-50%,105%)}.sheet.open{transform:translate(-50%,0)}}
+.sheet-handle{padding:10px 0 4px;display:flex;justify-content:center;cursor:grab;touch-action:none;flex:none}
+.sheet-handle span{width:44px;height:5px;border-radius:99px;background:var(--line2)}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:4px 18px 6px;flex:none;touch-action:none}
+.sheet-head h2{margin:0;font-size:17px;font-weight:700}
+.sheet-close{width:40px;height:40px;border:0;background:var(--surface2);border-radius:50%;font-size:19px;color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform var(--dur-press) var(--ease-out),background-color var(--dur-ui) var(--ease-out)}
+.sheet-close:active{transform:scale(.94)}
+.sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:2px 18px 16px}
+.sheet-body .filters{margin-top:4px}
+.sheet-foot{display:flex;gap:10px;padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);flex:none}
+.sheet-reset{border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:8px;padding:0 18px;font-size:14px;font-weight:700;cursor:pointer;min-height:48px;transition:transform var(--dur-press) var(--ease-out),border-color var(--dur-ui) var(--ease-out)}
+.sheet-apply{flex:1;border:0;background:var(--accent);color:var(--accent-ink);border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;min-height:48px;transition:transform var(--dur-press) var(--ease-out)}
+.sheet-apply:active,.sheet-reset:active{transform:scale(.98)}
+
+/* ---- compact first view on phones: header squeezed so 2+ cards fit ---- */
+@media(max-width:640px){
+  .wrap{padding:0 12px 40px}
+  .intro{padding:10px 0 0}
+  .intro h1{font-size:20px;line-height:1.25;margin:0;letter-spacing:.02em}
+  .intro h1 br{display:none}
+  .intro p.lead{display:none}
+  .stats{display:flex;flex-wrap:nowrap;gap:0;margin:5px 0 0;overflow:hidden;white-space:nowrap;line-height:1.4}
+  .stat{background:transparent;border:0;border-right:0;border-radius:0;padding:0 6px 0 0;margin-right:0;font-size:10.5px;color:var(--muted)}
+  .stat+.stat{border-left:1px solid var(--line);padding-left:6px}
+  .stat b{font-size:11px;margin-right:1px;color:var(--ink)}
+  .guide-details{margin:0}
+  .guide-details summary{min-height:28px;font-size:12.5px;padding:3px 0 1px;color:var(--muted);font-weight:600}
+  .guide{margin-top:6px;gap:8px}
+  .guide-card{padding:12px 14px}
+  .toolbar{padding:7px 0 6px;margin-top:2px}
+  .quickrow{margin-top:6px}
+  .searchbox input{height:44px;border-radius:8px}
+  select.sortsel{height:44px;border-radius:8px}
+  .filterbtn{height:44px;border-radius:8px}
+  .resultline{margin:7px 2px 7px}
+  .resultline .count{font-size:13px}
+  .resultline .count b{font-size:16px}
+  .resetlink{min-height:28px;padding:2px 4px;font-size:12px}
+  .grid{gap:10px}
+  .card-body{padding:11px 13px;gap:5px}
+  .card h3{font-size:15.5px;line-height:1.4}
+  .card .desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;line-height:1.55}
+  .setting{padding:6px 9px;font-size:12.5px;line-height:1.5}
+  .meta{font-size:12px;gap:10px}
+  .card .go a{min-height:38px;padding:7px 12px;font-size:13px}
+  .srcbadge{left:8px;top:8px;font-size:10.5px;padding:3px 8px}
+  .ph-name{font-size:16px;padding:0 14px}
+}
+@media (prefers-reduced-motion: reduce){.sheet,.sheet-backdrop,.guide-details summary::after{transition:none}}
+
+/* ---- cards ---- */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;box-shadow:var(--shadow);overflow:hidden;animation:cardIn 200ms var(--ease-out) backwards;animation-delay:var(--d,0ms);transition:box-shadow var(--dur-ui) var(--ease-out),transform var(--dur-press) var(--ease-out)}
+.card:active{transform:scale(.99)}
+@keyframes cardIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@media (hover:hover) and (pointer:fine){.card:hover{box-shadow:var(--shadow-lift)}}
+.photo{position:relative;aspect-ratio:16/9;background:var(--surface2);border-bottom:1px solid var(--line);flex:none;overflow:hidden}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity 350ms var(--ease-out)}
+.photo img.loaded{opacity:1}
+.ph-name{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 22px;font-size:19px;font-weight:500;letter-spacing:.06em;color:var(--faint);line-height:1.5}
+.srcbadge{position:absolute;left:10px;top:10px;z-index:2;background:rgba(255,255,255,.95);color:#1b1b1b;font-size:11px;font-weight:700;letter-spacing:.04em;padding:4px 10px;border-radius:999px;box-shadow:0 1px 4px rgba(0,0,0,.14)}
+.card-body{padding:16px;display:flex;flex-direction:column;gap:9px;flex:1}
+.card-top{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.badge{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;letter-spacing:.02em}
+.badge.steam{background:var(--steam-bg);color:var(--steam-ink)}
+.badge.sala{background:var(--sala-bg);color:var(--sala-ink)}
+.badge.both{background:var(--both-bg);color:var(--both-ink)}
+.badge.other{background:var(--other-bg);color:var(--other-ink)}
+.cat{font-size:12px;color:var(--muted)}
+.card h3{margin:0;font-size:16.5px;line-height:1.45;font-weight:700}
+.card .desc{margin:0;font-size:13.5px;color:var(--muted);line-height:1.7}
+.setting{background:var(--surface2);border-radius:7px;padding:9px 11px;font-size:13px;line-height:1.6}
+.setting .k{font-size:11px;font-weight:700;color:var(--muted);display:block;margin-bottom:1px;letter-spacing:.04em}
+.meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:700}
+.meta .pop{color:var(--ink);font-weight:700}
+.ings{display:flex;flex-wrap:wrap;gap:5px}
+.ing{font-size:12px;background:var(--surface2);border:1px solid var(--line);padding:3px 8px;border-radius:6px;cursor:pointer;color:var(--ink);transition:transform var(--dur-press) var(--ease-out),border-color var(--dur-ui) var(--ease-out),background-color var(--dur-ui) var(--ease-out)}
+.ing:active{transform:scale(.98)}
+@media (hover:hover) and (pointer:fine){button.ing:hover{border-color:var(--ink)}.card .go a:hover{border-color:var(--ink)}}
+.note{font-size:12px;color:var(--sala-ink);background:var(--sala-bg);border-radius:7px;padding:7px 10px;line-height:1.6}
+.card .go{margin-top:auto;padding-top:4px}
+.card .go a{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;text-decoration:none;border:1px solid var(--line2);border-radius:8px;padding:10px 14px;min-height:44px;background:var(--surface);transition:transform var(--dur-press) var(--ease-out),border-color var(--dur-ui) var(--ease-out),background-color var(--dur-ui) var(--ease-out)}
+.card .go a:active{transform:scale(.98)}
+.empty{display:none;text-align:center;padding:56px 20px;color:var(--muted);background:var(--surface);border:1px dashed var(--line2);border-radius:var(--radius)}
+.empty.show{display:block}
+.empty b{color:var(--ink);display:block;font-size:17px;margin-bottom:6px}
+
+/* footer */
+footer{margin-top:44px;border-top:1px solid var(--line);padding-top:20px;font-size:13px;color:var(--muted);line-height:1.8}
+footer h2{font-size:14px;color:var(--ink);margin:0 0 6px}
+footer ul{margin:0 0 14px;padding-left:18px}
+footer a{color:var(--steam-ink);word-break:break-all}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ---- focus (keyboard) ---- */
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}
+.searchbox input:focus-visible{outline:none}
+select.sortsel:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.guide-details summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* ---- reduced motion: keep opacity comprehension cues, drop movement ---- */
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms !important;animation-delay:0ms !important;transition-duration:.01ms !important}
+  .card{animation:none}
+  .photo img{transition:none;opacity:1}
+  .photo img:not(.loaded){opacity:1}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <section class="intro">
+    <h1>バルミューダ トースター<br>レシピ一覧</h1>
+    <p class="lead">BALMUDA The Toaster の「スチーム」と、Pro専用「サラマンダーモード」を活用したレシピを、公式サイトに加えて note・YouTube・料理メディアなどからも幅広く集めました。レシピ名・材料・モード名から横断検索でき、ジャンル・出典・時間でも絞り込めます。</p>
+    <div class="stats" aria-label="収録件数">
+      <div class="stat"><b id="statTotal">–</b><span>件 収録</span></div>
+      <div class="stat"><b id="statSteam">–</b><span>件 スチーム活用</span></div>
+      <div class="stat"><b id="statSala">–</b><span>件 サラマンダー活用</span></div>
+      <div class="stat"><b id="statOfficial">–</b><span>件 公式レシピ</span></div>
+    </div>
+
+    <details class="guide-details" id="guideDetails">
+      <summary>スチームとサラマンダーの違い</summary>
+    <div class="guide">
+      <div class="guide-card steam">
+        <span class="models">The Toaster / The Toaster Pro 共通</span>
+        <h2><span class="dot steam"></span>スチーム機能</h2>
+        <p>給水口に専用5ccカップで水1杯を入れて焼く仕組み。トースト／チーズトースト／フランスパン／クロワッサン／ベーカリー／サワードウ／スチームデリ等のモードが対象です。外はカリッと、中は水分を保ってふっくら仕上がります。</p>
+      </div>
+      <div class="guide-card sala">
+        <span class="models">The Toaster Pro 専用</span>
+        <h2><span class="dot sala"></span>サラマンダーモード</h2>
+        <p>火力を上火に集中させ、表面だけを強火で焼き上げる仕上げ専用モード（水は入れません）。下火は使わず、クラシックモード230℃の同時間使用と比べて約1.4倍の熱エネルギーを表面に届けます。焦げ目・キャラメリゼ・皮目のパリッと感に。</p>
+      </div>
+    </div>
+    </details>
+  </section>
+
+  <div class="toolbar" role="search">
+    <div class="searchrow">
+      <div class="searchbox">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" id="q" placeholder="レシピ名・材料・モードで検索（例：チーズ、牡蠣、グラタン）" aria-label="レシピを検索" autocomplete="off">
+        <button class="clearbtn" id="clearQ" aria-label="検索ワードを消す">×</button>
+      </div>
+      <select class="sortsel" id="sort" aria-label="並び替え">
+        <option value="reco">おすすめ順</option>
+        <option value="pop">人気順</option>
+        <option value="fast">時短順</option>
+        <option value="slow">じっくり順</option>
+        <option value="name">名前順</option>
+      </select>
+      <button type="button" class="filterbtn" id="openFilters" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7L3 5z"/></svg>絞り込み<span class="fbadge" id="filterBadge" hidden>0</span></button>
+    </div>
+    <div class="quickrow" role="group" aria-label="機能クイックフィルター">
+      <button type="button" class="chip qchip" id="quickSteam" aria-pressed="false"><span class="dot steam"></span>スチーム <span class="n"></span></button>
+      <button type="button" class="chip qchip" id="quickSala" aria-pressed="false"><span class="dot sala"></span>サラマンダー <span class="n"></span></button>
+    </div>
+    <div class="activebar" id="activeBar" hidden>
+      <div class="activechips" id="activeChips"></div>
+    </div>
+  </div>
+
+  <div class="resultline">
+    <p class="count" style="margin:0"><b id="hitCount">–</b> 件ヒット <span id="activeDesc"></span></p>
+    <button class="resetlink" id="resetAll">条件をすべてリセット</button>
+  </div>
+
+  <main>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty">
+      <b>条件に合うレシピが見つかりませんでした</b>
+      検索ワードを短くしたり、絞り込みを1つ外してお試しください。
+      <div style="margin-top:14px"><button class="chip" id="emptyReset">条件をリセットする</button></div>
+    </div>
+  </main>
+
+  <footer>
+    <h2>出典について</h2>
+    <p>設定（モード・温度・時間）や材料は、各出典ページに書かれている内容のみを転記し、推測で補っていません。出典に記載のない項目は「—」としています。人気度（再生数・いいね数など）は出典で数値が確認できたものだけを表示しています（2026年12月2日時点）。作り方の手順は各レシピページでご確認ください。調査日：2026年12月2日。</p>
+    <ul>
+      <li>バルミューダ公式レシピ一覧（38件）— <a href="https://www.balmuda.com/jp/toaster/recipes" target="_blank" rel="noopener">balmuda.com/jp/toaster/recipes</a></li>
+      <li>LEE（6件）— <a href="https://lee.hpplus.jp/column/2442334/area04/" target="_blank" rel="noopener">lee.hpplus.jp/column/2442334/area04/</a></li>
+      <li>Rentio PRESS（5件）— <a href="https://www.rentio.jp/matome/balmuda-toaster-k05a-review/" target="_blank" rel="noopener">rentio.jp/matome/balmuda-toaster-k05a-review/</a></li>
+      <li>YouTube（10件）— kimimaro <a href="https://www.youtube.com/watch?v=5bNmkaUavXs" target="_blank" rel="noopener">絶品チーズトースト</a>／<a href="https://www.youtube.com/watch?v=6A52jx6B8hA" target="_blank" rel="noopener">fumi haul 朝ごパン5日間</a>／<a href="https://www.youtube.com/watch?v=9_v53G3CFtc" target="_blank" rel="noopener">ひきこもり主婦の焼き芋</a>／<a href="https://www.youtube.com/watch?v=5tD0EA3_xRE" target="_blank" rel="noopener">北欧好きの借り暮らし 焼きカレー</a>／Pokke's Life <a href="https://www.youtube.com/watch?v=r03APpQW5tQ" target="_blank" rel="noopener">米粉の焼きドーナツ</a>・<a href="https://www.youtube.com/watch?v=cs1Cpl9Rcaw" target="_blank" rel="noopener">チョコスコーン</a></li>
+      <li>レタスクラブ（2件）— <a href="https://www.lettuceclub.net/news/article/185673/" target="_blank" rel="noopener">lettuceclub.net/news/article/185673/</a></li>
+      <li>価格.comマガジン（2件）— <a href="https://kakakumag.com/seikatsu-kaden/?id=14450" target="_blank" rel="noopener">前編</a>／<a href="https://kakakumag.com/seikatsu-kaden/?id=14493&lid=exp_iv_130794_J0000030222" target="_blank" rel="noopener">後編</a></li>
+      <li>ZOOM LIFE（3件）— <a href="https://zoomlife.tokyo/mono/221" target="_blank" rel="noopener">zoomlife.tokyo/mono/221</a></li>
+      <li>イチオシ／All About（4件）— <a href="https://ichioshi.allabout.co.jp/articles/limited/3715" target="_blank" rel="noopener">ichioshi.allabout.co.jp/articles/limited/3715</a></li>
+      <li>note（1件）— <a href="https://note.com/gaku2n/n/ne6a1ff4054a0" target="_blank" rel="noopener">西元 岳「焼き芋屋さんで食べるような焼き芋」</a></li>
+      <li>クックパッド（2件）— <a href="https://cookpad.com/jp/recipes/21597449" target="_blank" rel="noopener">新玉ねぎのチーズ焼き</a>／<a href="https://cookpad.wasmer.app/jp/recipes/18364406" target="_blank" rel="noopener">焼きそら豆</a></li>
+      <li>楽天レシピ（1件）— <a href="https://recipe.rakuten.co.jp/recipe/1090043919/" target="_blank" rel="noopener">スイートポテト</a></li>
+      <li>ブログ「ほっこりおうちごはん」（1件）— <a href="https://www.misublog.com/entry/sweetpotato_raclette" target="_blank" rel="noopener">misublog.com/entry/sweetpotato_raclette</a></li>
+      <li>dancyu（2件）— <a href="https://dancyu.jp/recipe/2022_00006472.html" target="_blank" rel="noopener">dancyu.jp/recipe/2022_00006472.html</a></li>
+      <li>GetNavi web（2件）— <a href="https://getnavi.jp/appliances/799972/" target="_blank" rel="noopener">getnavi.jp/appliances/799972/</a></li>
+      <li>機能の確認：公式「使い方とモード」<a href="https://www.balmuda.com/jp/toaster/howto" target="_blank" rel="noopener">balmuda.com/jp/toaster/howto</a>／Proモデル <a href="https://www.balmuda.com/jp/toaster/pro-model" target="_blank" rel="noopener">balmuda.com/jp/toaster/pro-model</a></li>
+    </ul>
+    <p>※ サラマンダーモードは BALMUDA The Toaster Pro 専用です。クラシックモードとサラマンダーモードでは水を入れずに使います（公式「使い方とモード」より）。2026年発売モデルでは旧「フランスパンモード」等が「ベーカリーモード」等に改称されており、一部レシピの設定欄に併記しています。</p>
+  </footer>
+</div>
+
+<div class="sheet-backdrop" id="sheetBackdrop"></div>
+<section class="sheet" id="filterSheet" role="dialog" aria-modal="true" aria-label="絞り込み" aria-hidden="true">
+  <div class="sheet-handle" id="sheetHandle"><span></span></div>
+  <div class="sheet-head" id="sheetHead">
+    <h2>絞り込み</h2>
+    <button type="button" class="sheet-close" id="closeSheet" aria-label="絞り込みを閉じる">×</button>
+  </div>
+  <div class="sheet-body">
+    <div class="filters">
+      <div class="frow" role="group" aria-label="活用する機能で絞り込み">
+        <span class="flabel">機能</span>
+        <button class="chip" data-func="all" aria-pressed="true">すべて <span class="n"></span></button>
+        <button class="chip" data-func="steam" aria-pressed="false"><span class="dot steam"></span>スチーム <span class="n"></span></button>
+        <button class="chip" data-func="sala" aria-pressed="false"><span class="dot sala"></span>サラマンダー <span class="n"></span></button>
+        <button class="chip" data-func="both" aria-pressed="false">両方使う <span class="n"></span></button>
+        <button class="chip" data-func="other" aria-pressed="false">クラシックのみ <span class="n"></span></button>
+      </div>
+      <div class="frow" role="group" aria-label="ジャンルで絞り込み">
+        <span class="flabel">ジャンル</span>
+        <span id="catChips" style="display:contents"></span>
+      </div>
+      <div class="frow" role="group" aria-label="出典で絞り込み">
+        <span class="flabel">出典</span>
+        <span id="srcChips" style="display:contents"></span>
+      </div>
+      <div class="frow" role="group" aria-label="調理時間で絞り込み">
+        <span class="flabel">時間</span>
+        <button class="chip" data-time="all" aria-pressed="true">指定なし</button>
+        <button class="chip" data-time="10" aria-pressed="false">10分以内</button>
+        <button class="chip" data-time="15" aria-pressed="false">15分以内</button>
+        <button class="chip" data-time="20" aria-pressed="false">20分以内</button>
+        <button class="chip" data-time="30" aria-pressed="false">30分以内</button>
+      </div>
+      <div class="frow">
+        <span class="flabel">人気の材料</span>
+        <span class="ingrow" id="popIngs"></span>
+      </div>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <button type="button" class="sheet-reset" id="sheetReset">リセット</button>
+    <button type="button" class="sheet-apply" id="sheetApply">レシピを見る</button>
+  </div>
+</section>
+
+<script>
+/* Guide: open only on wide screens; on phones start fully collapsed to save vertical space */
+(function(){ var g=document.getElementById("guideDetails"); if(g && window.innerWidth>640){ g.setAttribute("open",""); } })();
+var OG = "https://www.balmuda.com/jp/toaster/img/og/recipes/";
+var RECIPES = [
+{id:1,name:"バタートースト",func:"steam",setting:"トーストモード 2.5〜3.5分",cat:"トースト・パン系",ings:["山形食パン（4枚切り）","バター"],serv:"2人分",time:"5分",tmin:5,desc:"十文字の切り込みと仕上げバターでバターがしみ込む王道トースト",url:"https://www.balmuda.com/jp/toaster/recipes/001",src:"公式",img:OG+"001.jpg?20260929"},
+{id:2,name:"ハムチーズトースト",func:"steam",setting:"チーズトーストモード 4〜5分",cat:"トースト・パン系",ings:["角食パン（8枚切り）","スライスハム","玉ねぎ","ピザ用チーズ","粒マスタード"],serv:"2人分",time:"10分",tmin:10,desc:"粒マスタードの酸味と玉ねぎの甘みが効いた満足度の高いチーズトースト",url:"https://www.balmuda.com/jp/toaster/recipes/002",src:"公式",img:OG+"002.jpg?20260929"},
+{id:3,name:"喫茶店のピザトースト",func:"steam",setting:"チーズトーストモード 4〜6分",cat:"トースト・パン系",ings:["角食パン（4枚切り）","豚ひき肉","ピザソース","玉ねぎ","ピーマン","黒オリーブ","ピザ用チーズ"],serv:"2人分",time:"25分",tmin:25,desc:"自家製ひき肉トッピングで食べごたえのある喫茶店風ピザトースト",url:"https://www.balmuda.com/jp/toaster/recipes/004",src:"公式",img:OG+"004.jpg?20260929"},
+{id:4,name:"カリカリのベーコンエッグトースト",func:"steam",setting:"トーストモード 2.5〜3.5分",cat:"トースト・パン系",ings:["角食パン（5枚切り）","ベーコン","卵","バター"],serv:"2人分",time:"10分",tmin:10,desc:"フライパンで作る半熟ベーコンエッグをこんがりトーストにのせる一品",url:"https://www.balmuda.com/jp/toaster/recipes/006",src:"公式",img:OG+"006.jpg?20260929"},
+{id:5,name:"ベリーベリートースト",func:"steam",setting:"トーストモード 2.5分",cat:"スイーツ・おやつ",ings:["デニッシュパン（4枚切り）","生クリーム","サワークリーム","いちご・ブルーベリー等","キルシュ"],serv:"2人分",time:"20分",tmin:20,desc:"サワークリーム入りのさっぱりクリームとベリーのデザートトースト",url:"https://www.balmuda.com/jp/toaster/recipes/007",src:"公式",img:OG+"007.jpg?20260929"},
+{id:6,name:"りんごとクリームチーズのトースト",func:"steam",setting:"チーズトーストモード 4〜6分",cat:"スイーツ・おやつ",ings:["角食パン（8枚切り）","クリームチーズ","りんご","クルミ","シナモン","メープルシロップ"],serv:"2人分",time:"20分",tmin:20,desc:"シャキッとしたりんごとクリーミーなチーズのフルーツトースト",url:"https://www.balmuda.com/jp/toaster/recipes/009",src:"公式",img:OG+"009.jpg?20260929"},
+{id:7,name:"フルーツトマトのトースト",func:"steam",setting:"トーストモード 2.5〜3.5分",cat:"トースト・パン系",ings:["食パン","フルーツトマト（または完熟トマト）","オリーブオイル","塩"],serv:"2人分",time:"10分",tmin:10,desc:"冷やしたトマトを焼きたてトーストにのせる素材勝負の夏向きトースト",url:"https://www.balmuda.com/jp/toaster/recipes/012",src:"公式",img:OG+"012.jpg?20260929"},
+{id:8,name:"4種のチーズトースト",func:"steam",setting:"チーズトーストモード 6〜7分",cat:"トースト・パン系",ings:["角食パン（4枚切り）","チェダー","ゴルゴンゾーラ","モッツァレラ","パルミジャーノ","はちみつ"],serv:"2人分",time:"15分",tmin:15,desc:"4種のチーズを重ねた奥行きのある大人向けチーズトースト",url:"https://www.balmuda.com/jp/toaster/recipes/013",src:"公式",img:OG+"013.jpg?20260929"},
+{id:9,name:"しらすチーズトースト",func:"steam",setting:"チーズトーストモード 4〜5分",cat:"トースト・パン系",ings:["ハード系パン","釜揚げしらす","スライスチーズ","オリーブオイル"],serv:"2人分",time:"8分",tmin:8,desc:"釜揚げしらすとスライスチーズのシンプルな和風チーズトースト",url:"https://www.balmuda.com/jp/toaster/recipes/014",src:"公式",img:OG+"014.jpg?20260929"},
+{id:10,name:"アスパラと卵のパルメザンチーズトースト",func:"steam",setting:"チーズトーストモード 6〜7分",cat:"トースト・パン系",ings:["角食パン（6枚切り）","アスパラガス","卵","パルメザンチーズ","バター"],serv:"2人分",time:"15分",tmin:15,desc:"アスパラを土手にして半熟卵を落とす猿田彦珈琲のトースト",url:"https://www.balmuda.com/jp/toaster/recipes/015",src:"公式",img:OG+"015.jpg?20260929"},
+{id:11,name:"はちみつトースト",func:"steam",setting:"トーストモード 2.5〜3分",cat:"スイーツ・おやつ",ings:["山型食パン（4枚切り）","バター","はちみつ"],serv:"2人分",time:"5分",tmin:5,desc:"焼きたてトーストにバターとはちみつをたっぷりのせる定番スイーツ",url:"https://www.balmuda.com/jp/toaster/recipes/020",src:"公式",img:OG+"020.jpg?20260929"},
+{id:12,name:"ナポリタントースト",func:"steam",setting:"チーズトーストモード 4〜5分",cat:"トースト・パン系",ings:["山型パン（5枚切り）","ソーセージ","玉ねぎ","ピーマン","マッシュルーム","ケチャップ","ピザ用チーズ"],serv:"2人分",time:"15分",tmin:15,desc:"喫茶店ナポリタンの具をのせたこんがりトースト",url:"https://www.balmuda.com/jp/toaster/recipes/023",src:"公式",img:OG+"023.jpg?20260929"},
+{id:13,name:"大人のチーズトースト",func:"steam",setting:"チーズトーストモード 4〜5分",cat:"トースト・パン系",ings:["イギリスパン（6枚切り）","シュレッドチーズ","パルミジャーノレッジャーノ","黒こしょう"],serv:"2人分",time:"10分",tmin:10,desc:"パルミジャーノの固まりと粗挽き黒こしょうで香りを上げたチーズトースト",url:"https://www.balmuda.com/jp/toaster/recipes/027",src:"公式",img:OG+"027.jpg?20260929"},
+{id:14,name:"チョリソーとチェダーチーズのスパイシーオープンサンド",func:"steam",setting:"チーズトーストモード 3〜4分",cat:"トースト・パン系",ings:["バタール","チョリソー","チェダーチーズ","ケチャップ","玉ねぎ","トマト","ピクルス","カイエンヌペッパー"],serv:"2人分",time:"15分",tmin:15,desc:"ホットドッグをイメージしたスパイシーなオープンサンド",url:"https://www.balmuda.com/jp/toaster/recipes/039",src:"公式",img:OG+"039.jpg?20260929"},
+{id:15,name:"カマンベールフルーツトースト",func:"steam",setting:"チーズトーストモード 6分",cat:"スイーツ・おやつ",ings:["バゲット","カマンベールチーズ","オレンジ","ブルーベリー","メープルシロップ","バター"],serv:"2人分",time:"12分",tmin:12,desc:"とろけたカマンベールとフレッシュフルーツのトースト",url:"https://www.balmuda.com/jp/toaster/recipes/042",src:"公式",img:OG+"042.jpg?20260929"},
+{id:16,name:"幸せのクロワッサン",func:"steam",setting:"5ccの水を入れ、クロワッサンモード 3〜4分（2026年モデルはベーカリーモード 3〜4分）",cat:"トースト・パン系",ings:["クロワッサン"],serv:"1人分",time:"5分",tmin:5,desc:"水を入れてリベイクし、庫内で粗熱を取ってサクサク感を出す基本レシピ",url:"https://www.balmuda.com/jp/toaster/recipes/052",src:"公式",img:OG+"052.jpg?20260929"},
+{id:17,name:"はちみつレモンチーズトースト",func:"steam",setting:"チーズトーストモード 4〜5分",cat:"スイーツ・おやつ",ings:["山型食パン（5枚切り）","シュレッドチーズ","はちみつ","レモンの皮"],serv:"2人分",time:"8分",tmin:8,desc:"焼きたてチーズトーストにはちみつとレモンの皮をのせる甘じょっぱい一品",url:"https://www.balmuda.com/jp/toaster/recipes/061?srsltid=AfmBOopGgtgTBbMmLkoZWAhdD3yPOctHjlZEtTZemiCwCCqYHpq69N0s",src:"公式",img:OG+"061.jpg?20260929"},
+{id:18,name:"グリルドチーズ",func:"steam",setting:"トーストモード 6分（琺瑯バットを230℃で5分予熱して使用）",cat:"トースト・パン系",ings:["山型食パン（8枚切り）","レッドチェダーチーズ","ゴーダチーズ","バター","黒こしょう"],serv:"2人分",time:"10分",tmin:10,desc:"温めた琺瑯バットで表面カリッと、中はとろとろのアメリカ風グリルドチーズ",url:"https://www.balmuda.com/jp/toaster/recipes/067",src:"公式",img:OG+"067.jpg?20260929"},
+{id:19,name:"カントリーブレッド・トースト",func:"steam",setting:"サワードウモード 3〜4分",cat:"トースト・パン系",ings:["カントリーブレッド（2cm厚）","バター・チーズ・ジャム（お好みで）"],serv:"1人分",time:"5分",tmin:5,desc:"高加水ハードパンを表面ガリッと中もっちりに焼くサワードウモードの基本",url:"https://www.balmuda.com/jp/toaster/recipes/089",src:"公式",img:OG+"089.jpg?20260929"},
+{id:20,name:"アボカド・トースト",func:"steam",setting:"サワードウモード 4分",cat:"トースト・パン系",ings:["サワードウブレッド","アボカド","クリームチーズ","ディル","レモンの皮","オリーブオイル"],serv:"1人分",time:"15分",tmin:15,desc:"ディル入りクリームチーズとアボカドのオープンサンド",url:"https://www.balmuda.com/jp/toaster/recipes/090",src:"公式",img:OG+"090.jpg?20260929"},
+{id:21,name:"スクランブルエッグ・トースト",func:"steam",setting:"サワードウモード 3〜3分30秒",cat:"トースト・パン系",ings:["ハードトースト（2cm厚）","卵","牛乳","オリーブオイル","チャイブ"],serv:"1人分",time:"10分",tmin:10,desc:"バリッと焼いたハードトーストにとろりスクランブルエッグをのせる一品",url:"https://www.balmuda.com/jp/toaster/recipes/091",src:"公式",img:OG+"091.jpg?20260929"},
+{id:22,name:"お酒に合うタルティーヌ4種",func:"steam",setting:"サワードウモード 3分",cat:"副菜・おつまみ",ings:["バゲット","アンチョビバター","スモークサーモン","クリームチーズ","しらす","サワークリーム","ヌテラ","ぶどう"],serv:"2人分",time:"20分",tmin:20,desc:"4種のトッピングを楽しむお酒向けタルティーヌの盛り合わせ",url:"https://www.balmuda.com/jp/toaster/recipes/092",src:"公式",img:OG+"092.jpg?20260929"},
+{id:23,name:"Apollo Bagels「Tomato」",func:"steam",setting:"サワードウモード 3分",cat:"トースト・パン系",ings:["サワードウベーグル","トマト","クリームチーズ","シーソルト","黒こしょう","オリーブオイル"],serv:"1人分",time:"10分",tmin:10,desc:"NYの人気店のシグネチャーを再現したトマトとクリームチーズのベーグル",url:"https://www.balmuda.com/jp/toaster/recipes/093",src:"公式",img:OG+"093.jpg?20260929"},
+{id:24,name:"明太子トースト",func:"steam",setting:"チーズトーストモード 2分半",cat:"トースト・パン系",ings:["食パン","明太子","マヨネーズ（トッピング用海苔・チーズはお好みで）"],serv:"—",time:"—",tmin:null,desc:"明太マヨをのせて焼くだけの簡単アレンジトースト（イチオシ紹介レシピ）",url:"https://ichioshi.allabout.co.jp/articles/limited/3715",src:"イチオシ",img:"https://ix.aacdn.jp/ichioshi/articles/img/200302/3715/balmuda_suzukisama_toaster_1.jpg?im=AspectCrop=(16,9),xPosition=.5,yPosition=.5;Resize,width=1280",note:"外部メディアのレシピは、出典で確認できた範囲の転記です。人分・調理時間は出典に記載がありませんでした。"},
+{id:25,name:"（参考・基本）トーストの焼き方",func:"steam",setting:"トーストモード 2分半（冷凍食パンは3分）、水5cc",cat:"トースト・パン系",ings:["食パン（6枚切り）"],serv:"2枚分",time:"—",tmin:null,desc:"愛用者が解説する基本のトースト手順（同記事内の基本編）",url:"https://ichioshi.allabout.co.jp/articles/limited/3715",src:"イチオシ",note:"外部メディアのレシピは、出典で確認できた範囲の転記です。調理時間は出典に記載がありませんでした。"},
+{id:26,name:"ゴールデン・バタートースト",func:"both",setting:"トーストモード 3分 → サラマンダーモード 目安30秒",cat:"トースト・パン系",ings:["山型食パン（4枚切り）","バター"],serv:"2人分",time:"5分",tmin:5,desc:"サラマンダー30秒の追い焼きで0.55mmのメイラード層を作るPro代表レシピ",url:"https://www.balmuda.com/jp/toaster/recipes/074",src:"公式",img:OG+"074.jpg?20260929"},
+{id:27,name:"こんがりパリジャン・サンド",func:"both",setting:"フランスパンモード 4分（2026年モデルはベーカリーモード 4分）→ サラマンダーモード 目安30秒",cat:"トースト・パン系",ings:["バゲット（約15cm）","ロースハム","ブリーチーズまたはカマンベールチーズ","バター"],serv:"バゲット約15cm長さ1本分",time:"10分",tmin:10,desc:"ジャンボン・フロマージュをサラマンダーで仕上げ焼きしたバゲットサンド",url:"https://www.balmuda.com/jp/toaster/recipes/080",src:"公式",img:OG+"080.jpg?20260929"},
+{id:28,name:"焦がしキャラメルのトースト",func:"both",setting:"トーストモード 2分 → サラマンダーモード 目安2分",cat:"スイーツ・おやつ",ings:["角食パン（6枚切り）","有塩バター","ミルクキャラメル","牛乳","グラニュー糖"],serv:"1皿分",time:"20分",tmin:20,desc:"キャラメルソースとグラニュー糖をサラマンダーでキャラメリゼするデザートトースト",url:"https://www.balmuda.com/jp/toaster/recipes/084",src:"公式",img:OG+"084.jpg?20260929"},
+{id:29,name:"鯛のポワレ（GetNavi実践レシピ）",func:"both",setting:"トーストモードで火入れ → サラマンダーモード 2分30秒",cat:"メインおかず",ings:["鯛の切り身","オリーブオイル","塩こしょう"],serv:"—",time:"—",tmin:null,desc:"トーストモードでふっくら、サラマンダーで皮目パリッと仕上げる魚料理",url:"https://getnavi.jp/appliances/799972/",src:"GetNavi",img:"https://getnavi.jp/wp-content/uploads/2022/10/20221021-s2_0.jpg",note:"外部メディアのレシピは、出典で確認できた範囲の転記です。人分・調理時間は出典に記載がありませんでした。"},
+{id:30,name:"The ニューヨーク・ピザ",func:"sala",setting:"クラシックモード 230℃ 4〜5分 → サラマンダーモード 目安1分",cat:"メインおかず",ings:["ピザ生地（17cm）","ピザソース","シュレッドチーズ","サラミ","ハラペーニョ"],serv:"ピザ生地17cm 1枚分",time:"30分",tmin:30,desc:"薄生地ピザをサラマンダーで仕上げ、表面さっくり中もちもちに",url:"https://www.balmuda.com/jp/toaster/recipes/075",src:"公式",img:OG+"075.jpg?20260929"},
+{id:31,name:"シェフのエビグラタン",func:"sala",setting:"クラシックモード 230℃ 5〜6分 → サラマンダーモード 目安1分",cat:"グラタン・焼きもの",ings:["マカロニ","ホワイトソース","むきエビ","シュレッドチーズ","コンソメパウダー"],serv:"2人分",time:"40分",tmin:40,desc:"焦げ目はしっかり、中のエビはぷりぷりに仕上げる王道グラタン",url:"https://www.balmuda.com/jp/toaster/recipes/076",src:"公式",img:OG+"076.jpg?20260929"},
+{id:32,name:"The オイスター",func:"sala",setting:"クラシックモード 200℃ 5分（2026年モデルは230℃ 5分）→ サラマンダーモード 目安1分〜1分30秒",cat:"メインおかず",ings:["殻付き牡蠣","パン粉","エスカルゴバター（バター、パセリ、玉ねぎ、ニンニク）","オリーブオイル"],serv:"2人分",time:"15分",tmin:15,desc:"牡蠣のエスカルゴバター焼きをサラマンダーで香ばしく仕上げる一品",url:"https://www.balmuda.com/jp/toaster/recipes/077",src:"公式",img:OG+"077.jpg?20260929"},
+{id:33,name:"焼きパドロン",func:"sala",setting:"クラシックモード 230℃ 5分 → サラマンダーモード 目安1分",cat:"副菜・おつまみ",ings:["パドロン","オリーブオイル","塩","レモン"],serv:"2人分",time:"15分",tmin:15,desc:"スペインバルの定番おつまみをサラマンダーでこんがり仕上げ",url:"https://www.balmuda.com/jp/toaster/recipes/078",src:"公式",img:OG+"078.jpg?20260929"},
+{id:34,name:"クレーム・ブリュレ",func:"sala",setting:"クラシックモード 170℃ 30〜35分（湯せん）→ サラマンダーモード 目安5〜6分（最大3分タイマーを連続使用）",cat:"スイーツ・おやつ",ings:["生クリーム","牛乳","バニラビーンズ","卵黄","グラニュー糖"],serv:"ココット4個分",time:"60分（冷やす時間を除く）",tmin:60,desc:"バーナーなしでサラマンダーのキャラメリゼによるパリッとした表面が特徴",url:"https://www.balmuda.com/jp/toaster/recipes/079",src:"公式",img:OG+"079.jpg?20260929",note:"材料の正確な分量一覧は出典ページ上で画像掲載のため未確認です。分量は公式ページでご確認ください。"},
+{id:35,name:"焼きチョコミント",func:"sala",setting:"予熱: クラシックモード 200℃ 1分 → サラマンダーモード 目安1分",cat:"スイーツ・おやつ",ings:["チョコミントアイス","スポンジケーキ","卵白","グラニュー糖（メレンゲ）"],serv:"2人分",time:"20分（冷凍時間を除く）",tmin:20,desc:"冷たいアイスの上のメレンゲだけを短時間で焼く驚きのデザート（本文冒頭では「30秒焼き上げる」とも記載）",url:"https://www.balmuda.com/jp/toaster/recipes/081",src:"公式",img:OG+"081.jpg?20260929"},
+{id:36,name:"グリーンピースとイカの春トースト",func:"sala",setting:"サラマンダーモード 3分",cat:"トースト・パン系",ings:["食パン","イカ","クレームエペス","ベーコン","グリーンピース","パルメザンチーズ","ライムの皮"],serv:"2人分",time:"15分",tmin:15,desc:"表面だけ強く焼き、イカとグリーンピースのみずみずしさを保つ春トースト（365日・杉窪章匡）",url:"https://www.balmuda.com/jp/toaster/recipes/082",src:"公式",img:OG+"082.jpg?20260929"},
+{id:37,name:"バナナカスタードのグラチネ",func:"sala",setting:"クラシックモード 200℃ 5〜6分 → サラマンダーモード 3分",cat:"スイーツ・おやつ",ings:["カンパーニュ","バナナ","カスタードクリーム（牛乳、卵黄、グラニュー糖、薄力粉、バター）","カソナード"],serv:"2人分",time:"60分",tmin:60,desc:"カスタードとバナナをサラマンダーでキャラメリゼしブリュレ風に仕上げる一品",url:"https://www.balmuda.com/jp/toaster/recipes/085",src:"公式",img:OG+"085.jpg?20260929"},
+{id:38,name:"鯛とトマトのグリル",func:"sala",setting:"クラシックモード 230℃ 約10分 → サラマンダーモード 目安2〜3分",cat:"メインおかず",ings:["鯛（切り身）","フルーツトマト","塩・こしょう","オリーブ油","好みのパン"],serv:"2人分",time:"約20分",tmin:20,desc:"身はふんわり皮はパリッと、トマトの汁をソースにして食べるグリル",url:"https://www.balmuda.com/jp/toaster/recipes/086",src:"公式",img:OG+"086.jpg?20260929"},
+{id:39,name:"フレンチトースト",func:"sala",setting:"クラシックモード 200℃ 8〜10分（2026年モデルは170℃ 10分）→ サラマンダーモード 目安1〜2分",cat:"スイーツ・おやつ",ings:["食パン（4枚切り）","卵","コンデンスミルク","牛乳","はちみつ"],serv:"2人分",time:"約20分（漬け込む時間を除く）",tmin:20,desc:"コンデンスミルクの卵液で表面カリッと中とろりのフレンチトースト",url:"https://www.balmuda.com/jp/toaster/recipes/087",src:"公式",img:OG+"087.jpg?20260929"},
+{id:40,name:"B.B.L.T（BALMUDA Beef Lettuce Tomato）サンド",func:"sala",setting:"クラシックモード 230℃ 3分 → サラマンダーモード 計6分（3分を2回）",cat:"トースト・パン系",ings:["牛赤身肉（うちもも、厚さ2cm）","玉ねぎ","チーズほか（dancyu掲載・和知シェフ）"],serv:"2人分",time:"—",tmin:null,desc:"ステーキ肉を2種の火入れで楽しむ和知シェフ流サンド",url:"https://dancyu.jp/recipe/2022_00006472.html",src:"dancyu",img:"https://dancyu.jp/images/m6472.jpg",note:"外部メディアのレシピは、出典で確認できた範囲の転記です。調理時間は出典に記載がありませんでした。"},
+{id:41,name:"季節のフルーツグラタン オレンジ風味",func:"sala",setting:"サラマンダーモード 3分、様子を見ながらさらに約3分",cat:"スイーツ・おやつ",ings:["季節のフルーツ（合わせて250g）","卵黄","きび砂糖","グランマニエ","水（サバイヨンソース）"],serv:"2人分",time:"—",tmin:null,desc:"サバイヨンソースをサラマンダーで短時間に焼き上げるフルーツグラタン",url:"https://dancyu.jp/recipe/2022_00006472.html",src:"dancyu",note:"外部メディアのレシピは、出典で確認できた範囲の転記です。調理時間は出典に記載がありませんでした。"},
+{id:42,name:"マッシュルームのガーリックグリル",func:"sala",setting:"クラシックモード 230℃ 8分 → サラマンダーモード 2分",cat:"副菜・おつまみ",ings:["マッシュルーム","生ハム","ニンニク","オリーブオイル"],serv:"—",time:"—",tmin:null,desc:"生ハムとニンニクをのせて焼くスペインバル風タパス（GetNavi実践レシピ）",url:"https://getnavi.jp/appliances/799972/",src:"GetNavi",note:"外部メディアのレシピは、出典で確認できた範囲の転記です。人分・調理時間は出典に記載がありませんでした。"},
+{id:43,name:"2日目の焼きカレー",func:"other",setting:"クラシックモード 230℃ 10分",cat:"ごはんもの",ings:["カレー","ごはん","卵","シュレッドチーズ","パセリ"],serv:"2皿分",time:"20分",tmin:20,desc:"残りカレーとごはんにゆで卵とチーズをのせた焼きカレー",url:"https://www.balmuda.com/jp/toaster/recipes/070",src:"公式",img:OG+"070.jpg?20260929"},
+{id:44,name:"あつあつのラザニア",func:"other",setting:"クラシックモード 230℃ 10〜15分（2026年モデル表記）",cat:"グラタン・焼きもの",ings:["ラザニア","ベシャメルソース","ミートソース（牛ひき肉、トマト缶ほか）","モッツァレラチーズ","パルミジャーノチーズ"],serv:"2人分",time:"30分（ソース作りの時間を除く）",tmin:30,desc:"ソースを重ねて焼くパーティー向けの本格ラザニア",url:"https://www.balmuda.com/jp/toaster/recipes/045",src:"公式",img:OG+"045.jpg?20260929",note:"焼き工程の手順本文は出典の取得テキストで一部欠落していたため、設定は2026年モデル向け注記の値を採用しています。"},
+{id:45,name:"ホタテとアボカドの卵黄サワークリームグラタン",func:"sala",setting:"サラマンダーモード 3〜4分",cat:"グラタン・焼きもの",ings:["ホタテ（刺身用）","アボカド","卵黄","サワークリーム","生クリーム","パセリ"],serv:"—",time:"—",tmin:null,desc:"表面こんがり、中はプルプルのホタテを酸味のあるクリームソースで仕上げる一品（料理家・小堀紀代美）",url:"https://lee.hpplus.jp/column/2442334/area04/",src:"LEE",img:"https://lee.hpplus.jp/wp-content/uploads/2022/11/07/03c09ff57f25500482a23e84acdae853.jpg"},
+{id:46,name:"小堀さん特製 謎のチキン",func:"both",setting:"クラシックモード 200℃ 15分 ＋ サラマンダーモード 2〜3分",cat:"メインおかず",ings:["鶏もも肉","サワークリーム","マヨネーズ","カレー粉","マンゴーチャツネ","レモン汁"],serv:"—",time:"—",tmin:null,desc:"甘く酸っぱく深いソースが人気の、料理家の定番チキン",url:"https://lee.hpplus.jp/column/2442334/area04/",src:"LEE",img:"https://lee.hpplus.jp/wp-content/uploads/2022/11/07/818bcf8f38fd5d81190857cb23683832.jpg"},
+{id:47,name:"白いんげん豆とかぶの田舎風パン粉焼き",func:"both",setting:"クラシックモード 200℃ 15〜18分 ＋ サラマンダーモード 2〜3分",cat:"グラタン・焼きもの",ings:["白いんげん豆（水煮）","かぶ","玉ねぎ","ベーコン","ミニトマト","パン粉","粉チーズ"],serv:"—",time:"—",tmin:null,desc:"ジューシーな野菜と豆にカリカリのパン粉をのせた田舎風の焼きもの",url:"https://lee.hpplus.jp/column/2442334/area04/",src:"LEE",img:"https://lee.hpplus.jp/wp-content/uploads/2022/11/07/ed75a2fcb8ab72b9b6c9a308b35bef32.jpg"},
+{id:48,name:"ちくわチーズ焼き",func:"sala",setting:"サラマンダーモード 3分",cat:"副菜・おつまみ",ings:["ちくわ","ピザ用チーズ"],serv:"—",time:"—",tmin:null,desc:"縦半分に切ったちくわにチーズをのせ、カリッと焦げ目をつけるおつまみ",url:"https://lee.hpplus.jp/column/2442334/area04/",src:"LEE",img:"https://lee.hpplus.jp/wp-content/uploads/2022/11/07/06486cb29d6fea3b9e92c5a60322e02e.jpg"},
+{id:49,name:"ハムステーキ",func:"both",setting:"クラシックモード 200℃ 3分 ＋ サラマンダーモード 3〜4分",cat:"メインおかず",ings:["ロースハム","オリーブオイル"],serv:"—",time:"—",tmin:null,desc:"脂の部分がチリッと焦げるくらいがベストな、厚切りハムのステーキ",url:"https://lee.hpplus.jp/column/2442334/area04/",src:"LEE",img:"https://lee.hpplus.jp/wp-content/uploads/2022/11/07/1c5dfd51cb481b94161324e24971c0a7.jpg"},
+{id:50,name:"バタートースト（サラマンダー仕上げ／黒糖アレンジ）",func:"both",setting:"トーストモード 3分 ＋ サラマンダーモード 1〜2分",cat:"トースト・パン系",ings:["食パン（6枚切り）","バター","黒糖"],serv:"—",time:"—",tmin:null,desc:"切り目を入れたトーストにたっぷりバター。仕上げの焼き目が好みという一品",url:"https://lee.hpplus.jp/column/2442334/area04/",src:"LEE",img:"https://lee.hpplus.jp/wp-content/uploads/2022/11/07/de4a5e67ba437a94f63eb3d831baf5c3.jpg"},
+{id:51,name:"揚げないカツサンド風トースト",func:"steam",setting:"水5cc、チーズトーストモード 15分",cat:"トースト・パン系",ings:["食パン","豚バラ肉","パン粉","マヨネーズ","とんかつソース","キャベツ"],serv:"—",time:"—",tmin:null,desc:"油で揚げずにスチームでジューシーに仕上げるカツサンド風トースト",url:"https://kakakumag.com/seikatsu-kaden/?id=14450",src:"価格.com",pop:"YouTube版の再生数 約5,300回（検索結果表示）",popv:5300},
+{id:52,name:"チキンマカロニグラタン",func:"other",setting:"クラシックモード 230℃（旧表示1300W）5〜7分",cat:"グラタン・焼きもの",ings:["マカロニ","鶏もも肉","玉ねぎ","マッシュルーム","ほうれん草","シュレッドチーズ"],serv:"—",time:"—",tmin:null,desc:"スチームなしのクラシックモードで焼き目をつける定番グラタン",url:"https://kakakumag.com/seikatsu-kaden/?id=14493&lid=exp_iv_130794_J0000030222",src:"価格.com",pop:"YouTube版の再生数 約19,000回（検索結果表示）",popv:19000},
+{id:53,name:"鶏肉を使ったチーズグラタン",func:"steam",setting:"チーズトーストモード 10分",cat:"グラタン・焼きもの",ings:["マカロニ","鶏もも肉","玉ねぎ","きのこ","シュレッドチーズ"],serv:"—",time:"—",tmin:null,desc:"チーズトーストモードをグラタンの仕上げに転用した、ZOOM LIFEのオリジナルレシピ",url:"https://zoomlife.tokyo/mono/221",src:"ZOOM LIFE"},
+{id:54,name:"クッキー",func:"other",setting:"クラシックモード 170℃に予熱、アルミホイルを被せて10分＋外して10分ほど",cat:"スイーツ・おやつ",ings:["薄力粉","砂糖","無塩バター","卵黄","塩","バニラエッセンス"],serv:"—",time:"—",tmin:null,desc:"クラシックモードの予熱を活かして焼く本格クッキー",url:"https://zoomlife.tokyo/mono/221",src:"ZOOM LIFE"},
+{id:55,name:"屋台の焼き芋",func:"other",setting:"クラシックモード 170℃ 40分 ＋ 裏返して20〜30分",cat:"スイーツ・おやつ",ings:["さつまいも"],serv:"—",time:"—",tmin:null,desc:"包まず焼いて屋台風のねっとり食感を再現する焼き芋",url:"https://zoomlife.tokyo/mono/221",src:"ZOOM LIFE"},
+{id:56,name:"フレンチトースト（イチオシ）",func:"other",setting:"クラシックモード 200℃ 12分",cat:"スイーツ・おやつ",ings:["食パン（6枚切り）","卵","牛乳","砂糖","バター"],serv:"—",time:"—",tmin:null,desc:"卵液に10分浸した食パンを耐熱器で焼くフレンチトースト",url:"https://ichioshi.allabout.co.jp/articles/limited/3715",src:"イチオシ"},
+{id:57,name:"焼きチョコ",func:"other",setting:"200℃ 2分",cat:"スイーツ・おやつ",ings:["チョコレート"],serv:"—",time:"—",tmin:null,desc:"市販チョコを焼いてサクサク食感にする、お酒にも合うおやつ",url:"https://ichioshi.allabout.co.jp/articles/limited/3715",src:"イチオシ"},
+{id:58,name:"簡単ミートローフ",func:"other",setting:"クラシックモード 230℃ 10分",cat:"メインおかず",ings:["合いびき肉","卵","にんじん","にんにく","麩","マッシュルーム","ミニトマト","グリンピース"],serv:"—",time:"—",tmin:null,desc:"耐熱バットに肉だねをならして野菜を埋め込む簡単ミートローフ",url:"https://www.lettuceclub.net/news/article/185673/",src:"レタスクラブ",img:"https://www.lettuceclub.net/i/N1/185673/1107520.jpg?w=680"},
+{id:59,name:"マヨきんぴらトースト",func:"steam",setting:"チーズトーストモード 4〜5分（水5ml使用）",cat:"トースト・パン系",ings:["食パン（6枚切り）","きんぴら（ごぼう・にんじん）","ピザ用チーズ","マヨネーズ"],serv:"—",time:"—",tmin:null,desc:"きんぴらとチーズをのせた和風アレンジトースト",url:"https://www.lettuceclub.net/news/article/185673/",src:"レタスクラブ",img:"https://www.lettuceclub.net/i/N1/185673/1107590.jpg?w=680"},
+{id:60,name:"焼き芋屋さんで食べるような焼き芋",func:"other",setting:"170℃ 45分（15分×3回）＋裏返して45分＋庫内に10分置く",cat:"スイーツ・おやつ",ings:["さつまいも（紅はるか）","アルミホイル"],serv:"—",time:"—",tmin:null,desc:"低温でじっくり焼き、スイーツのように甘く柔らかくする焼き芋（西元 岳）",url:"https://note.com/gaku2n/n/ne6a1ff4054a0",src:"note",img:"https://assets.st-note.com/production/uploads/images/21842728/picture_pc_b1fd2ded170197eb996bdc7f18e620ad.jpg?width=1200"},
+{id:61,name:"厚切りハニートースト（バニラアイスのせ）",func:"steam",setting:"トーストモード 2分半",cat:"スイーツ・おやつ",ings:["厚切り食パン","はちみつ","バニラアイス"],serv:"—",time:"—",tmin:null,desc:"厚切りトーストにはちみつと溶けかけのバニラアイスを合わせたカフェ風の一品",url:"https://www.rentio.jp/matome/balmuda-toaster-k05a-review/",src:"Rentio",img:"https://www.rentio.jp/matome/wp-content/uploads/2021/12/DSC0671.jpg"},
+{id:62,name:"ハムとチーズのトースト",func:"steam",setting:"チーズトーストモード 5分",cat:"トースト・パン系",ings:["食パン","ハム","チーズ"],serv:"—",time:"—",tmin:null,desc:"ハムとたっぷりチーズをのせ、スチームでとろっと焼き上げるトースト",url:"https://www.rentio.jp/matome/balmuda-toaster-k05a-review/",src:"Rentio",img:"https://www.rentio.jp/matome/wp-content/uploads/2021/12/DSC0574.jpg"},
+{id:63,name:"クロワッサンサンド（たまごサラダ）",func:"steam",setting:"クロワッサンモード 3分",cat:"トースト・パン系",ings:["クロワッサン","フリルレタス","卵","マヨネーズ"],serv:"—",time:"—",tmin:null,desc:"リベイクしたクロワッサンにたまごサラダを挟む贅沢サンド",url:"https://www.rentio.jp/matome/balmuda-toaster-k05a-review/",src:"Rentio",img:"https://www.rentio.jp/matome/wp-content/uploads/2021/12/DSC0637-2.jpg"},
+{id:64,name:"ラピュタパン（目玉焼きトースト）",func:"steam",setting:"チーズトーストモード 7分",cat:"トースト・パン系",ings:["食パン","マヨネーズ","卵"],serv:"—",time:"—",tmin:null,desc:"マヨネーズの堤防に卵を落とす、半熟とろとろの目玉焼きトースト",url:"https://www.rentio.jp/matome/balmuda-toaster-k05a-review/",src:"Rentio",img:"https://www.rentio.jp/matome/wp-content/uploads/2021/12/DSC0532-2.jpg"},
+{id:65,name:"焼き芋（シルクスイート／紅はるか）",func:"other",setting:"クラシックモード 200℃ 15分×3回＝45分",cat:"スイーツ・おやつ",ings:["さつまいも（シルクスイート・紅はるか）"],serv:"—",time:"—",tmin:null,desc:"2品種を焼き比べた、ねっとり系の焼き芋",url:"https://www.rentio.jp/matome/balmuda-toaster-k05a-review/",src:"Rentio",img:"https://www.rentio.jp/matome/wp-content/uploads/2021/07/80bfb78d76da84b28091669352aad418.jpg"},
+{id:66,name:"新玉ねぎのチーズ焼き",func:"other",setting:"オーブントースター 15〜20分（バルミューダの場合は230℃）",cat:"副菜・おつまみ",ings:["新玉ねぎ","岩塩","黒こしょう","オリーブオイル","チーズ","パセリ"],serv:"—",time:"—",tmin:null,desc:"甘い新玉ねぎにチーズをかけて焼くだけの、やみつき副菜（Rose✵Cafe）",url:"https://cookpad.com/jp/recipes/21597449",src:"クックパッド",img:"https://img-global-jp.cpcdn.com/recipes/6669723/112x112cq80/%E7%B0%A1%E5%8D%98%E3%82%84%E3%81%BF%E3%81%A4%E3%81%8D%E6%96%B0%E7%8E%99%E3%81%AD%E3%81%8E%E3%81%AE%E3%83%81%E3%83%BC%E3%82%BA%E7%84%BC%E3%81%8D-%E3%83%AC%E3%82%B7%E3%83%94-%E3%83%A4%E3%82%A4%E3%83%B3-%E5%86%99%E7%9C%9F.jpg"},
+{id:67,name:"焼きそら豆",func:"other",setting:"170℃ 10分",cat:"副菜・おつまみ",ings:["そら豆"],serv:"—",time:"—",tmin:null,desc:"茹でずにトースターで焼く、そら豆の覚書レシピ",url:"https://cookpad.wasmer.app/jp/recipes/18364406",src:"クックパッド"},
+{id:68,name:"スイートポテト",func:"other",setting:"200℃ 10〜15分",cat:"スイーツ・おやつ",ings:["さつまいも","バター","砂糖","牛乳","卵"],serv:"—",time:"—",tmin:null,desc:"焼き芋にしてから成形し、トースターで焼き色をつけるスイートポテト",url:"https://recipe.rakuten.co.jp/recipe/1090043919/",src:"楽天レシピ",img:"https://recipe.r10s.jp/recipe-space/d/strg/ctrl/3/28f92bbe94a29a05dea574378d7d9de36dc70fad.16.9.3.3.jpg?interpolation=lanczos-none&fit=around%7C716:716&crop=716:716;*,*"},
+{id:69,name:"安納芋の焼き芋にラクレットチーズ",func:"other",setting:"予熱したトースター（1300W）1時間ほど＋庫内で30分蒸らす",cat:"スイーツ・おやつ",ings:["安納芋","ラクレットチーズ"],serv:"—",time:"—",tmin:null,desc:"ねっとり焼き芋に、溶かしたラクレットチーズをとろりとかけるおやつ",url:"https://www.misublog.com/entry/sweetpotato_raclette",src:"ブログ",img:"https://www.misublog.com/wp-content/uploads/2023/09/20181018081040.jpg"},
+{id:70,name:"絶品チーズトースト",func:"unknown",setting:"出典に記載なし",cat:"トースト・パン系",ings:[],serv:"—",time:"—",tmin:null,desc:"バルミューダで焼く絶品チーズトーストを紹介する人気動画（kimimaro）",url:"https://www.youtube.com/watch?v=5bNmkaUavXs",src:"YouTube",img:"https://i.ytimg.com/vi/5bNmkaUavXs/hqdefault.jpg",pop:"再生 17.3万回 ・ いいね 1,100 ・ チャンネル登録者 19.5万人",popv:173000,note:"材料・設定は出典の動画でご確認ください。"},
+{id:71,name:"チーズホットサンド",func:"unknown",setting:"出典に記載なし",cat:"トースト・パン系",ings:[],serv:"—",time:"—",tmin:null,desc:"朝ごパンレシピ5日間のDay1（fumi haul）",url:"https://www.youtube.com/watch?v=6A52jx6B8hA",src:"YouTube",img:"https://i.ytimg.com/vi/6A52jx6B8hA/hqdefault.jpg",pop:"再生 約4,400回（動画全体）",popv:4400,note:"材料・設定は出典の動画でご確認ください。"},
+{id:72,name:"ベーコンエッグトースト",func:"unknown",setting:"出典に記載なし",cat:"トースト・パン系",ings:[],serv:"—",time:"—",tmin:null,desc:"朝ごパンレシピ5日間のDay2（fumi haul）",url:"https://www.youtube.com/watch?v=6A52jx6B8hA",src:"YouTube",img:"https://i.ytimg.com/vi/6A52jx6B8hA/hqdefault.jpg",pop:"再生 約4,400回（動画全体）",popv:4400,note:"材料・設定は出典の動画でご確認ください。"},
+{id:73,name:"ガーリックトースト",func:"unknown",setting:"出典に記載なし",cat:"トースト・パン系",ings:[],serv:"—",time:"—",tmin:null,desc:"朝ごパンレシピ5日間のDay3（fumi haul）",url:"https://www.youtube.com/watch?v=6A52jx6B8hA",src:"YouTube",img:"https://i.ytimg.com/vi/6A52jx6B8hA/hqdefault.jpg",pop:"再生 約4,400回（動画全体）",popv:4400,note:"材料・設定は出典の動画でご確認ください。"},
+{id:74,name:"クロワッサンサンド",func:"unknown",setting:"出典に記載なし",cat:"トースト・パン系",ings:[],serv:"—",time:"—",tmin:null,desc:"朝ごパンレシピ5日間のDay4（fumi haul）",url:"https://www.youtube.com/watch?v=6A52jx6B8hA",src:"YouTube",img:"https://i.ytimg.com/vi/6A52jx6B8hA/hqdefault.jpg",pop:"再生 約4,400回（動画全体）",popv:4400,note:"材料・設定は出典の動画でご確認ください。"},
+{id:75,name:"りんごトースト",func:"unknown",setting:"出典に記載なし",cat:"トースト・パン系",ings:[],serv:"—",time:"—",tmin:null,desc:"朝ごパンレシピ5日間のDay5（fumi haul）",url:"https://www.youtube.com/watch?v=6A52jx6B8hA",src:"YouTube",img:"https://i.ytimg.com/vi/6A52jx6B8hA/hqdefault.jpg",pop:"再生 約4,400回（動画全体）",popv:4400,note:"材料・設定は出典の動画でご確認ください。"},
+{id:76,name:"ほっくほくの焼き芋",func:"unknown",setting:"出典に記載なし",cat:"スイーツ・おやつ",ings:["さつまいも"],serv:"—",time:"—",tmin:null,desc:"焼くだけ超簡単をうたう、バルミューダの焼き芋動画",url:"https://www.youtube.com/watch?v=9_v53G3CFtc",src:"YouTube",img:"https://i.ytimg.com/vi/9_v53G3CFtc/hqdefault.jpg",pop:"再生 1.1万回 ・ いいね 27",popv:11000,note:"設定は出典の動画でご確認ください。"},
+{id:77,name:"2日目の焼きカレー（YouTube）",func:"unknown",setting:"出典に記載なし",cat:"ごはんもの",ings:["ごはん","カレー"],serv:"—",time:"—",tmin:null,desc:"2日目のカレーを活用するバルミューダ焼きカレー（北欧好きの借り暮らし）",url:"https://www.youtube.com/watch?v=5tD0EA3_xRE",src:"YouTube",img:"https://i.ytimg.com/vi/5tD0EA3_xRE/hqdefault.jpg",pop:"再生 約3,900回 ・ いいね 43",popv:3900,note:"設定は出典の動画でご確認ください。"},
+{id:78,name:"米粉の焼きドーナツ",func:"other",setting:"クラシックモード（温度・時間は出典テキストで未確認）",cat:"スイーツ・おやつ",ings:["米粉"],serv:"—",time:"—",tmin:null,desc:"ダイソーの型で作る、クラシックモードのお菓子レシピ（Pokke's Life）",url:"https://www.youtube.com/watch?v=r03APpQW5tQ",src:"YouTube",img:"https://i.ytimg.com/vi/r03APpQW5tQ/hqdefault.jpg",pop:"再生 約3,700回 ・ いいね 57",popv:3700},
+{id:79,name:"HMで簡単チョコスコーン",func:"other",setting:"クラシックモード（温度・時間は出典テキストで未確認）",cat:"スイーツ・おやつ",ings:["ホットケーキミックス","チョコレート"],serv:"—",time:"—",tmin:null,desc:"ホットケーキミックスで作るチョコスコーンのお菓子レシピ（Pokke's Life）",url:"https://www.youtube.com/watch?v=cs1Cpl9Rcaw",src:"YouTube",img:"https://i.ytimg.com/vi/cs1Cpl9Rcaw/hqdefault.jpg",pop:"再生 約3,600回 ・ いいね 65",popv:3600}
+];
+
+var FUNC = {
+  steam:{label:"スチーム",cls:"steam"},
+  sala:{label:"サラマンダー",cls:"sala"},
+  both:{label:"両方使う",cls:"both"},
+  other:{label:"クラシックのみ",cls:"other"},
+  unknown:{label:"機能は未確認",cls:"other"}
+};
+var state = { q:"", func:"all", cat:"all", srcf:"all", time:"all", sort:"reco" };
+
+function norm(s){
+  return (s||"").toLowerCase()
+    .replace(/[ァ-ヶ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0x60);})
+    .replace(/\s+/g,"");
+}
+/* よみがな・別表記でも拾えるよう、検索用キーワードを補う */
+var ALIAS = {
+  "チーズ":"ちーず cheese","卵":"たまご エッグ egg","牡蠣":"かき オイスター oyster","鯛":"たい","エビ":"えび 海老","ピザ":"ぴざ pizza",
+  "グラタン":"ぐらたん","トースト":"とーすと","パン":"ぱん ブレッド","はちみつ":"ハチミツ 蜂蜜 honey","バター":"ばたー butter",
+  "カレー":"かれー curry","ラザニア":"らざにあ","ブリュレ":"ぶりゅれ","クロワッサン":"くろわっさん","ベーグル":"べーぐる bagel",
+  "アボカド":"あぼかど","明太子":"めんたいこ","しらす":"シラス","イカ":"いか","マッシュルーム":"まっしゅるーむ きのこ キノコ",
+  "さつまいも":"サツマイモ 薩摩芋","玉ねぎ":"たまねぎ オニオン","鶏肉":"とりにく チキン","焼き芋":"やきいも","そら豆":"そらまめ"
+};
+function haystack(r){
+  var base = r.name+" "+r.setting+" "+r.cat+" "+r.desc+" "+r.ings.join(" ")+" "+r.src;
+  var extra = "";
+  Object.keys(ALIAS).forEach(function(k){ if(base.indexOf(k)>=0) extra += " "+ALIAS[k]; });
+  return norm(base+extra);
+}
+RECIPES.forEach(function(r){ r._hay = haystack(r); });
+
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+function cardHTML(r, idx){
+  var f = FUNC[r.func];
+  var delay = Math.min((idx||0) * 14, 50);
+  var img = r.img ? '<img src="'+esc(r.img)+'" alt="'+esc(r.name)+'の料理写真" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add(\'loaded\')" onerror="this.remove()">' : "";
+  var ings = r.ings.length ? '<div class="ings" aria-label="主な材料">'+r.ings.map(function(i){ return '<button type="button" class="ing" data-ing="'+esc(i)+'">'+esc(i)+'</button>'; }).join("")+'</div>' : "";
+  var pop = r.pop ? '<span class="pop">▶ '+esc(r.pop)+'</span>' : "";
+  var note = r.note ? '<div class="note">※ '+esc(r.note)+'</div>' : "";
+  return '<article class="card" style="--d:'+delay+'ms">'
+    + '<div class="photo"><span class="ph-name">'+esc(r.name)+'</span>'+img+'<span class="srcbadge">'+esc(r.src)+'</span></div>'
+    + '<div class="card-body">'
+    + '<div class="card-top"><span class="badge '+f.cls+'">'+f.label+'</span><span class="cat">'+esc(r.cat)+'</span></div>'
+    + '<h3>'+esc(r.name)+'</h3>'
+    + '<p class="desc">'+esc(r.desc)+'</p>'
+    + '<div class="setting"><span class="k">トースター設定（出典どおり）</span>'+esc(r.setting)+'</div>'
+    + '<div class="meta"><span>量 <b>'+esc(r.serv)+'</b></span><span>調理時間 <b>'+esc(r.time)+'</b></span>'+pop+'</div>'
+    + ings
+    + note
+    + '<div class="go"><a href="'+esc(r.url)+'" target="_blank" rel="noopener">作り方を出典で見る <span aria-hidden="true">→</span></a></div>'
+    + '</div></article>';
+}
+
+function matches(r){
+  if(state.func==="steam" && !(r.func==="steam"||r.func==="both")) return false;
+  if(state.func==="sala" && !(r.func==="sala"||r.func==="both")) return false;
+  if(state.func==="both" && r.func!=="both") return false;
+  if(state.func==="other" && r.func!=="other") return false;
+  if(state.cat!=="all" && r.cat!==state.cat) return false;
+  if(state.srcf!=="all" && r.src!==state.srcf) return false;
+  if(state.time!=="all"){ if(r.tmin===null || r.tmin>Number(state.time)) return false; }
+  if(state.q){
+    var terms = state.q.split(/[\s　]+/).filter(Boolean).map(norm);
+    for(var i=0;i<terms.length;i++){ if(r._hay.indexOf(terms[i])<0) return false; }
+  }
+  return true;
+}
+
+function render(){
+  var list = RECIPES.filter(matches);
+  if(state.sort==="fast") list.sort(function(a,b){ return (a.tmin===null?9999:a.tmin)-(b.tmin===null?9999:b.tmin) || a.id-b.id; });
+  else if(state.sort==="slow") list.sort(function(a,b){ return (b.tmin===null?-1:b.tmin)-(a.tmin===null?-1:a.tmin) || a.id-b.id; });
+  else if(state.sort==="name") list.sort(function(a,b){ return a.name.localeCompare(b.name,"ja"); });
+  else if(state.sort==="pop") list.sort(function(a,b){ return (b.popv||0)-(a.popv||0) || a.id-b.id; });
+  else list.sort(function(a,b){ return a.id-b.id; });
+
+  document.getElementById("grid").innerHTML = list.map(function(r,i){ return cardHTML(r,i); }).join("");
+  /* images already served from cache fire load before listeners attach — mark them in */
+  document.querySelectorAll("#grid .photo img").forEach(function(im){
+    if(im.complete && im.naturalWidth > 0) im.classList.add("loaded");
+  });
+  document.getElementById("hitCount").textContent = list.length;
+  document.getElementById("empty").classList.toggle("show", list.length===0);
+
+  var bits = [];
+  if(state.q) bits.push("「"+state.q+"」");
+  if(state.func!=="all") bits.push({steam:"スチーム",sala:"サラマンダー",both:"両方使う",other:"クラシックのみ"}[state.func]);
+  if(state.cat!=="all") bits.push(state.cat);
+  if(state.srcf!=="all") bits.push("出典："+state.srcf);
+  if(state.time!=="all") bits.push(state.time+"分以内");
+  document.getElementById("activeDesc").textContent = bits.length ? "— "+bits.join(" ・ ") : "";
+  document.getElementById("clearQ").classList.toggle("show", !!state.q);
+  buildActiveChips();
+  document.getElementById("sheetApply").textContent = list.length + "件のレシピを見る";
+
+  document.querySelectorAll(".ing[data-ing]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var v = b.getAttribute("data-ing").replace(/（.*?）/g,"").trim();
+      setQuery(v);
+      scrollToResults();
+    });
+  });
+}
+
+function setQuery(v){
+  state.q = v;
+  document.getElementById("q").value = v;
+  render();
+}
+function pressGroup(selector, attr, val){
+  document.querySelectorAll(selector).forEach(function(b){
+    b.setAttribute("aria-pressed", b.getAttribute(attr)===String(val) ? "true" : "false");
+  });
+}
+/* keep the sheet's function chips and the always-visible quick toggles in sync with state.func */
+function syncFuncUI(){
+  pressGroup("[data-func]","data-func",state.func);
+  var qs = document.getElementById("quickSteam");
+  var qa = document.getElementById("quickSala");
+  if(qs) qs.setAttribute("aria-pressed", (state.func==="steam"||state.func==="both") ? "true" : "false");
+  if(qa) qa.setAttribute("aria-pressed", (state.func==="sala"||state.func==="both") ? "true" : "false");
+}
+function resetAll(){
+  state = { q:"", func:"all", cat:"all", srcf:"all", time:"all", sort:"reco" };
+  document.getElementById("q").value = "";
+  document.getElementById("sort").value = "reco";
+  syncFuncUI();
+  pressGroup("[data-time]","data-time","all");
+  pressGroup("[data-cat]","data-cat","all");
+  pressGroup("[data-srcf]","data-srcf","all");
+  render();
+}
+
+/* stats + function chip counts (computed from data) */
+(function(){
+  document.getElementById("statTotal").textContent = RECIPES.length;
+  document.getElementById("statSteam").textContent = RECIPES.filter(function(r){return r.func==="steam"||r.func==="both";}).length;
+  document.getElementById("statSala").textContent = RECIPES.filter(function(r){return r.func==="sala"||r.func==="both";}).length;
+  document.getElementById("statOfficial").textContent = RECIPES.filter(function(r){return r.src==="公式";}).length;
+  var counts = {
+    all: RECIPES.length,
+    steam: RECIPES.filter(function(r){return r.func==="steam"||r.func==="both";}).length,
+    sala: RECIPES.filter(function(r){return r.func==="sala"||r.func==="both";}).length,
+    both: RECIPES.filter(function(r){return r.func==="both";}).length,
+    other: RECIPES.filter(function(r){return r.func==="other";}).length
+  };
+  document.querySelectorAll("[data-func]").forEach(function(b){
+    var n = b.querySelector(".n");
+    if(n) n.textContent = counts[b.getAttribute("data-func")];
+  });
+  var qsn = document.querySelector("#quickSteam .n");
+  if(qsn) qsn.textContent = counts.steam;
+  var qan = document.querySelector("#quickSala .n");
+  if(qan) qan.textContent = counts.sala;
+})();
+
+/* genre chips in fixed display order (counts computed from data) */
+(function(){
+  var order = ["トースト・パン系","スイーツ・おやつ","グラタン・焼きもの","メインおかず","副菜・おつまみ","ごはんもの"];
+  var html = '<button class="chip" data-cat="all" aria-pressed="true">すべて</button>';
+  order.forEach(function(c){
+    var n = RECIPES.filter(function(r){return r.cat===c;}).length;
+    if(n) html += '<button class="chip" data-cat="'+esc(c)+'" aria-pressed="false">'+esc(c)+' <span class="n">'+n+'</span></button>';
+  });
+  document.getElementById("catChips").innerHTML = html;
+})();
+
+/* source chips in fixed display order (counts computed from data) */
+(function(){
+  var order = ["公式","YouTube","note","LEE","Rentio","レタスクラブ","クックパッド","楽天レシピ","価格.com","ZOOM LIFE","イチオシ","dancyu","GetNavi","ブログ"];
+  var html = '<button class="chip" data-srcf="all" aria-pressed="true">すべて</button>';
+  order.forEach(function(s){
+    var n = RECIPES.filter(function(r){return r.src===s;}).length;
+    if(n) html += '<button class="chip" data-srcf="'+esc(s)+'" aria-pressed="false">'+esc(s)+' <span class="n">'+n+'</span></button>';
+  });
+  document.getElementById("srcChips").innerHTML = html;
+})();
+
+/* popular ingredient shortcuts */
+(function(){
+  var pops = ["チーズ","卵","バター","はちみつ","食パン","トマト","牡蠣","グラタン","鯛","さつまいも"];
+  document.getElementById("popIngs").innerHTML = pops.map(function(p){
+    return '<button type="button" class="ing" data-pop="'+esc(p)+'">'+esc(p)+'</button>';
+  }).join("");
+  document.querySelectorAll("[data-pop]").forEach(function(b){
+    b.addEventListener("click", function(){ setQuery(b.getAttribute("data-pop")); closeSheet(); scrollToResults(); });
+  });
+})();
+
+var qEl = document.getElementById("q");
+var timer = null;
+qEl.addEventListener("input", function(){
+  clearTimeout(timer);
+  timer = setTimeout(function(){ state.q = qEl.value.trim(); render(); }, 120);
+});
+document.getElementById("clearQ").addEventListener("click", function(){ setQuery(""); qEl.focus(); });
+document.getElementById("sort").addEventListener("change", function(e){ state.sort = e.target.value; render(); });
+document.querySelectorAll("[data-func]").forEach(function(b){
+  b.addEventListener("click", function(){ state.func = b.getAttribute("data-func"); syncFuncUI(); render(); });
+});
+/* quick toggles: steam ON = steam or both, sala ON = sala or both, both ON = both only */
+function toggleQuick(which){
+  var steamOn = state.func==="steam" || state.func==="both";
+  var salaOn = state.func==="sala" || state.func==="both";
+  if(which==="steam") steamOn = !steamOn; else salaOn = !salaOn;
+  state.func = steamOn && salaOn ? "both" : steamOn ? "steam" : salaOn ? "sala" : "all";
+  syncFuncUI();
+  render();
+}
+document.getElementById("quickSteam").addEventListener("click", function(){ toggleQuick("steam"); });
+document.getElementById("quickSala").addEventListener("click", function(){ toggleQuick("sala"); });
+document.querySelectorAll("[data-time]").forEach(function(b){
+  b.addEventListener("click", function(){ state.time = b.getAttribute("data-time"); pressGroup("[data-time]","data-time",state.time); render(); });
+});
+document.querySelectorAll("[data-cat]").forEach(function(b){
+  b.addEventListener("click", function(){ state.cat = b.getAttribute("data-cat"); pressGroup("[data-cat]","data-cat",state.cat); render(); });
+});
+document.querySelectorAll("[data-srcf]").forEach(function(b){
+  b.addEventListener("click", function(){ state.srcf = b.getAttribute("data-srcf"); pressGroup("[data-srcf]","data-srcf",state.srcf); render(); });
+});
+document.getElementById("resetAll").addEventListener("click", resetAll);
+document.getElementById("emptyReset").addEventListener("click", resetAll);
+
+/* ---- results position (below the sticky toolbar) ---- */
+function scrollToResults(){
+  var bar = document.querySelector(".toolbar");
+  var line = document.querySelector(".resultline");
+  if(!line) return;
+  var y = line.getBoundingClientRect().top + window.scrollY - (bar ? bar.offsetHeight : 0) - 6;
+  window.scrollTo({top: Math.max(0, y), behavior: "smooth"});
+}
+
+/* ---- active filter chips under the search bar ---- */
+function buildActiveChips(){
+  var chips = [];
+  if(state.q) chips.push({k:"q", label:"「"+state.q+"」"});
+  if(state.func!=="all") chips.push({k:"func", label:{steam:"スチーム",sala:"サラマンダー",both:"両方使う",other:"クラシックのみ"}[state.func]});
+  if(state.cat!=="all") chips.push({k:"cat", label:state.cat});
+  if(state.srcf!=="all") chips.push({k:"srcf", label:"出典："+state.srcf});
+  if(state.time!=="all") chips.push({k:"time", label:state.time+"分以内"});
+  var bar = document.getElementById("activeBar");
+  var box = document.getElementById("activeChips");
+  bar.hidden = chips.length===0;
+  box.innerHTML = chips.map(function(c){
+    return '<button type="button" class="achip" data-clear="'+c.k+'">'+esc(c.label)+' <span aria-hidden="true">×</span></button>';
+  }).join("");
+  var badge = document.getElementById("filterBadge");
+  badge.hidden = chips.length===0;
+  badge.textContent = chips.length;
+}
+document.getElementById("activeChips").addEventListener("click", function(e){
+  var b = e.target.closest ? e.target.closest("[data-clear]") : null;
+  if(!b) return;
+  var k = b.getAttribute("data-clear");
+  if(k==="q"){ setQuery(""); }
+  else if(k==="func"){ state.func="all"; syncFuncUI(); render(); }
+  else if(k==="cat"){ state.cat="all"; pressGroup("[data-cat]","data-cat","all"); render(); }
+  else if(k==="srcf"){ state.srcf="all"; pressGroup("[data-srcf]","data-srcf","all"); render(); }
+  else if(k==="time"){ state.time="all"; pressGroup("[data-time]","data-time","all"); render(); }
+});
+
+/* ---- bottom sheet ---- */
+var sheetEl = document.getElementById("filterSheet");
+var backdropEl = document.getElementById("sheetBackdrop");
+var sheetOpen = false;
+function openSheet(){
+  sheetOpen = true;
+  sheetEl.classList.add("open");
+  backdropEl.classList.add("open");
+  sheetEl.setAttribute("aria-hidden","false");
+  document.body.style.overflow = "hidden";
+  document.getElementById("openFilters").setAttribute("aria-expanded","true");
+}
+function closeSheet(){
+  if(!sheetOpen) return;
+  sheetOpen = false;
+  sheetEl.classList.remove("open");
+  backdropEl.classList.remove("open");
+  sheetEl.setAttribute("aria-hidden","true");
+  sheetEl.style.transform = "";
+  document.body.style.overflow = "";
+  document.getElementById("openFilters").setAttribute("aria-expanded","false");
+}
+document.getElementById("openFilters").addEventListener("click", openSheet);
+document.getElementById("closeSheet").addEventListener("click", closeSheet);
+backdropEl.addEventListener("click", closeSheet);
+document.getElementById("sheetApply").addEventListener("click", function(){ closeSheet(); scrollToResults(); });
+document.getElementById("sheetReset").addEventListener("click", resetAll);
+document.addEventListener("keydown", function(e){ if(e.key==="Escape") closeSheet(); });
+
+/* swipe down on the handle / header to close */
+var dragStartY = null, dragDY = 0;
+function onDragStart(e){ dragStartY = e.touches[0].clientY; dragDY = 0; sheetEl.style.transition = "none"; }
+function onDragMove(e){
+  if(dragStartY===null) return;
+  dragDY = e.touches[0].clientY - dragStartY;
+  if(dragDY < 0) dragDY = 0;
+  sheetEl.style.transform = window.innerWidth >= 700 ? "translate(-50%, " + dragDY + "px)" : "translateY(" + dragDY + "px)";
+}
+function onDragEnd(){
+  if(dragStartY===null) return;
+  sheetEl.style.transition = "";
+  sheetEl.style.transform = "";
+  if(dragDY > 80) closeSheet();
+  dragStartY = null; dragDY = 0;
+}
+["sheetHandle","sheetHead"].forEach(function(id){
+  var el = document.getElementById(id);
+  el.addEventListener("touchstart", onDragStart, {passive:true});
+  el.addEventListener("touchmove", onDragMove, {passive:true});
+  el.addEventListener("touchend", onDragEnd);
+  el.addEventListener("touchcancel", onDragEnd);
+});
+
+/* guide starts collapsed on phones so recipes show first */
+if(window.matchMedia("(max-width: 700px)").matches){
+  var gd = document.getElementById("guideDetails");
+  if(gd) gd.removeAttribute("open");
+}
+
+render();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./sw.js").catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
