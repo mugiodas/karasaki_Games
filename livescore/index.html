@@ -94,7 +94,7 @@
   .role-badge{font-size:11px; font-weight:900; padding:3px 8px; border-radius:999px; flex:none;}
   .role-badge.keeper{background:var(--accent); color:var(--accent-ink);}
   .role-badge.viewer{background:var(--surface2); color:var(--ink2); border:1px solid var(--line);}
-  .mi-del{flex:none; border:none; background:none; color:var(--ink2); font-size:18px; padding:6px; line-height:1;}
+  .mi-del{flex:none; border:none; background:none; color:var(--ink2); font-size:20px; padding:10px; min-width:40px; min-height:40px; line-height:1;}
   .steps{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:6px;}
   @media (max-width:560px){ .steps{grid-template-columns:1fr;} }
   .step{background:var(--surface2); border-radius:8px; padding:9px 11px; font-size:13px;}
@@ -158,8 +158,10 @@
   .banner.show{display:block;}
   .banner.mp{background:#7a1220; color:#fff;}
   .banner.gp{background:#8a5a00; color:#fff;}
+  .banner.ge{background:#274b73; color:#fff;}
   .banner.interval{background:var(--surface2); color:var(--ink); border:1px solid var(--line);}
   .banner.win{background:var(--accent); color:var(--accent-ink);}
+  .banner.win-b{background:#5b4a68; color:#fff;}
   .banner small{display:block; font-size:13px; font-weight:700; opacity:.9;}
 
   .controls{display:flex; flex-wrap:wrap; gap:8px; margin:12px 0;}
@@ -224,7 +226,7 @@
 @media(min-width:1024px){.ss-meta{grid-template-columns:repeat(6,1fr);}}
 .ss-meta.ss-hidden{display:none;}
 .ss-meta label{font-size:10px; color:#94a3b8; display:block; margin-bottom:2px;}
-.ss-meta input{width:100%; background:#1e293b; border:1px solid #334155; border-radius:6px; padding:5px 8px; color:#fff; font-size:12px; box-sizing:border-box;}
+.ss-meta input{width:100%; background:#1e293b; border:1px solid #334155; border-radius:6px; padding:5px 8px; color:#fff; font-size:16px; box-sizing:border-box;}
 .ss-meta .wide{grid-column:span 2;}
 @media(min-width:1024px){.ss-meta .wide{grid-column:span 3;}}
 .ss-body{flex:1; overflow:auto; padding:16px; background:#f1f5f9; color:#0f172a;}
@@ -420,6 +422,16 @@ input[type="text"]:focus, select:focus{outline:2px solid rgba(212,175,106,.65); 
 .banner{border-radius:14px; letter-spacing:.05em;}
 .banner.mp{background:linear-gradient(135deg,#5c1220,#8a1f2e); color:#ffe9ec; box-shadow:0 8px 22px rgba(138,31,46,.4);}
 .banner.gp{background:linear-gradient(135deg,#6b4a05,#96700f); color:#fff3d0; box-shadow:0 8px 22px rgba(150,112,15,.35);}
+.banner.ge{background:linear-gradient(135deg,#274b73,#3a6ea8); color:#e8f1ff; box-shadow:0 8px 22px rgba(58,110,168,.35);}
+.banner{min-height:50px; display:flex; flex-direction:column; justify-content:center;}
+.banner.win-b{background:linear-gradient(135deg,#5b4a68,#7a6a8a); color:#f3eef8;}
+.side.pl-b{--acc:var(--rose); --acc-hi:var(--rose-hi);}
+#k-side-0.pl-a, #v-side-0.pl-a, #k-side-1.pl-a, #v-side-1.pl-a{--acc:var(--gold); --acc-hi:var(--gold-hi);}
+#k-side-0.pl-b, #v-side-0.pl-b, #k-side-1.pl-b, #v-side-1.pl-b{--acc:var(--rose); --acc-hi:var(--rose-hi);}
+.side:not(.serving) .serve-label{border-color:transparent; background:transparent; box-shadow:none;}
+#v-stamps .stampbar-label{display:none;}
+#k-to-lobby, #v-to-lobby{min-height:44px;}
+.controls #k-swap.mini{min-height:44px;}
 .banner.interval{background:rgba(255,255,255,.07); color:var(--ink); border:1px solid rgba(255,255,255,.16);}
 .banner.win{
   background:linear-gradient(120deg,#8a6a25,#d4af6a 30%,#ffeec2 50%,#d4af6a 70%,#8a6a25);
@@ -497,7 +509,7 @@ button.side:active{background:linear-gradient(165deg, rgba(255,255,255,.16), rgb
   margin:2px 0 4px;
 }
 .side.serving{box-shadow:inset 0 0 0 2px var(--acc), 0 0 26px rgba(212,175,106,.22);}
-#k-side-1.serving, #v-side-1.serving{box-shadow:inset 0 0 0 2px var(--acc), 0 0 26px rgba(227,166,183,.25);}
+
 .serve-label{
   display:inline-flex; align-items:center; gap:6px; height:auto; min-height:24px;
   padding:3px 12px; border-radius:999px; font-size:11px; letter-spacing:.22em;
@@ -652,8 +664,8 @@ details.fold-sm .join-row{margin-top:8px;}
     </div><div>
     <label class="f">試合形式</label>
     <select id="f-format">
-      <option value="21x3">21点・3ゲーム（2ゲーム先取）</option>
-      <option value="15x3">15点・3ゲーム（2ゲーム先取）</option>
+      <option value="21x3">21点・3ゲーム</option>
+      <option value="15x3">15点・3ゲーム</option>
       <option value="21x1">21点・1ゲーム</option>
       <option value="15x1">15点・1ゲーム</option>
     </select>
@@ -720,7 +732,8 @@ details.fold-sm .join-row{margin-top:8px;}
       </button>
     </div>
   </div>
-  <p class="small" style="margin:6px 2px 0;">点数を付けたい選手の側をタップすると、その選手に1点入ってサーブ権が移ります。</p>
+  <button class="btn ghost hidden" id="k-first-serve" style="width:100%; margin-top:8px;"></button>
+  <p class="small" id="k-help" style="margin:6px 2px 0;">点数を付けたい選手の側をタップすると、その選手に1点入ってサーブ権が移ります。</p>
 
   <div class="controls">
     <button class="btn" id="k-undo">↩ 1つ取り消す</button>
@@ -750,6 +763,7 @@ details.fold-sm .join-row{margin-top:8px;}
     <h2>家族に観戦してもらう</h2>
     <p class="small" style="margin-top:0;">下の<b>観戦用リンク</b>を家族に送ってください。開くだけで、今の点数がそのまま見られます（途中から開いても最新の点数が出ます）。このリンクではスコアは変えられません。</p>
     <div class="linkbox" id="k-viewer-link"></div>
+    <p class="small" id="k-watchers" style="margin:6px 0 0;"></p>
     <div class="btnrow">
       <button class="btn primary" id="k-copy">リンクをコピー</button>
       <a class="btn line-green" id="k-line" href="#" target="_blank" rel="noopener">LINEで送る</a>
@@ -758,10 +772,12 @@ details.fold-sm .join-row{margin-top:8px;}
       <div class="qr" id="k-qr"></div>
       <p class="small" style="margin:0; flex:1; min-width:180px;">同じ場所にいる家族なら、このQRコードをスマホで読み取るだけでも観戦画面が開きます。</p>
     </div>
-    <h3>操作用リンク（自分専用）</h3>
-    <p class="small" style="margin-top:0;">自分のタブレットなど、別の端末でもスコアを付けたいとき用です。<b>このリンクではスコアが変えられるので、家族への共有には使わないでください。</b></p>
-    <div class="linkbox" id="k-keeper-link"></div>
-    <div class="btnrow"><button class="btn" id="k-copy-keeper">操作用リンクをコピー</button></div>
+    <details class="fold" style="margin-top:14px;">
+      <summary style="color:#e8b4b8;">操作用リンク（自分専用・取り扱い注意）</summary>
+      <p class="small" style="margin-top:8px;">自分のタブレットなど、別の端末でもスコアを付けたいとき用です。<b>このリンクではスコアが変えられるので、家族への共有には使わないでください。</b></p>
+      <div class="linkbox" id="k-keeper-link"></div>
+      <div class="btnrow"><button class="btn" id="k-copy-keeper">操作用リンクをコピー</button></div>
+    </details>
   </section>
 
   <details class="card fold" id="k-card-settings">
@@ -774,8 +790,8 @@ details.fold-sm .join-row{margin-top:8px;}
       <div>
         <label class="f">試合形式</label>
         <select id="s-format">
-          <option value="21x3">21点・3ゲーム（2ゲーム先取）</option>
-          <option value="15x3">15点・3ゲーム（2ゲーム先取）</option>
+          <option value="21x3">21点・3ゲーム</option>
+          <option value="15x3">15点・3ゲーム</option>
           <option value="21x1">21点・1ゲーム</option>
           <option value="15x1">15点・1ゲーム</option>
         </select>
@@ -787,6 +803,7 @@ details.fold-sm .join-row{margin-top:8px;}
 
   <section class="card" id="k-card-ops">
     <h2>試合の操作</h2>
+    <div class="btnrow" style="margin-top:0;"><button class="btn primary hidden" id="k-next-match" style="flex:1;">同じ設定で次の試合を作る</button></div>
     <div class="btnrow" style="margin-top:0;">
       <button class="btn danger" id="k-reset">試合を最初からやり直す</button>
     </div>
@@ -842,6 +859,7 @@ details.fold-sm .join-row{margin-top:8px;}
     <div class="rally-strip" id="v-rally"><span class="small">まだ点が入っていません</span></div>
   </section>
 
+  <button class="btn ghost" id="v-vib" style="width:100%; margin-top:10px;">振動：なし</button>
   <div id="v-stamps" role="group" aria-label="気持ちを送る">
     <span class="stampbar-label">気持ちを送る</span>
     <button type="button" data-e="👍" aria-label="グッド">👍</button>
@@ -878,7 +896,7 @@ details.fold-sm .join-row{margin-top:8px;}
       </div>
       <div class="ss-tabrow">
         <div class="ss-tabs">
-          <button class="ss-tab" id="ss-tab-official_sheet">公式記録用スコアシート (協会準拠)</button>
+          <button class="ss-tab" id="ss-tab-official_sheet">公式記録用スコアシート</button>
           <button class="ss-tab" id="ss-tab-single_match">試合結果票 (簡易単票)</button>
           <button class="ss-tab" id="ss-tab-match_summary">対戦記録一覧表 (総合)</button>
         </div>
@@ -892,10 +910,10 @@ details.fold-sm .join-row{margin-top:8px;}
         <div><label>会場名</label><input type="text" id="ss-m-venue"></div>
         <div><label>コート番号</label><input type="text" id="ss-m-court"></div>
         <div><label>試合番号</label><input type="text" id="ss-m-match"></div>
-        <div><label>シート用 選手Aの名前（任意・この画面だけ）</label><input type="text" id="ss-m-namea" placeholder="未入力なら「自選手」"></div>
-        <div><label>シート用 選手Bの名前（任意・この画面だけ）</label><input type="text" id="ss-m-nameb" placeholder="未入力なら「相手選手」"></div>
-        <div><label>選手A側 所属</label><input type="text" id="ss-m-affl" placeholder="例: 唐崎"></div>
-        <div><label>選手B側 所属</label><input type="text" id="ss-m-affr"></div>
+        <div><label>自選手の名前（印刷用・保存されません）</label><input type="text" id="ss-m-namea" placeholder="未入力なら「自選手」"></div>
+        <div><label>相手選手の名前（印刷用・保存されません）</label><input type="text" id="ss-m-nameb" placeholder="未入力なら「相手選手」"></div>
+        <div><label>自選手側 所属</label><input type="text" id="ss-m-affl" placeholder="例: 所属名"></div>
+        <div><label>相手選手側 所属</label><input type="text" id="ss-m-affr"></div>
         <div><label>使用シャトル数</label><input type="number" id="ss-m-shuttles" min="0" max="50"></div>
         <div class="wide"><label>特記事項 (W, F, D, I, S等)</label><input type="text" id="ss-m-remarks" placeholder="特記なし"></div>
       </div>
@@ -930,6 +948,7 @@ details.fold-sm .join-row{margin-top:8px;}
    公開MQTTブローカー経由のリアルタイム同期 + 改ざん防止ハッシュ検証
    ============================================================ */
 var BROKERS = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"];
+var MQTT_URLS = ["https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js", "https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"];
 var TOPIC_PREFIX = "kzscore/v1/";
 var LS_MATCHES = "kzscore_matches_v1";
 var FORMATS = {
@@ -961,9 +980,11 @@ function loadScriptSequential(urls){
     (function tryNext(i){
       if (i >= urls.length) return reject(new Error("all failed"));
       var s = document.createElement("script");
+      var done = false;
+      var timer = setTimeout(function(){ if (!done){ done = true; s.remove(); tryNext(i+1); } }, 8000);
       s.src = urls[i]; s.async = true;
-      s.onload = function(){ resolve(urls[i]); };
-      s.onerror = function(){ s.remove(); tryNext(i+1); };
+      s.onload = function(){ if (done) return; done = true; clearTimeout(timer); resolve(urls[i]); };
+      s.onerror = function(){ if (done) return; done = true; clearTimeout(timer); s.remove(); tryNext(i+1); };
       document.head.appendChild(s);
     })(0);
   });
@@ -972,6 +993,10 @@ function loadScriptSequential(urls){
 /* ---------------- state ---------------- */
 /* 表示名の固定化: 選手名・所属は固定表示のみ。個人情報を状態にも送信データにも入れない */
 var FIXED_NAME_A = "自選手", FIXED_NAME_B = "相手選手";
+function storageOk(){
+  try { var k = "__kztest"; localStorage.setItem(k, "1"); localStorage.removeItem(k); return true; }
+  catch(e){ return false; }
+}
 function courtTitle(court){ return court ? ("第" + court + "コートの試合") : "バドミントン試合"; }
 function sanitizeState(st){
   if (!st || typeof st !== "object") return st;
@@ -1005,6 +1030,9 @@ function newState(room, cfg){
     server: 0,
     swapped: false,
     finished: false,
+    gameJustEnded: false,
+    midSwapDue: false, midSwapDone: false,
+    startedAt: 0, endedAt: 0, curGameServer: 0, gameStartSwapped: false,
     winner: -1,
     seq: 0,
     updatedAt: 0
@@ -1036,16 +1064,24 @@ function gameWinnerByScore(state){
 /* status wording shared by keeper & viewer */
 function statusInfo(state){
   if (state.finished && state.winner >= 0){
-    return { cls:"win", main: esc(state.players[state.winner].name) + " さんの勝ち",
+    return { cls:(state.winner === 0 ? "win" : "win-b"), main: esc(state.players[state.winner].name) + " の勝ち",
              sub: "試合終了 ・ " + gamesWon(state,0) + " - " + gamesWon(state,1) + "（ゲーム数）" };
   }
-  for (var p=0;p<2;p++){
-    if (matchPointFor(state,p))
-      return { cls:"mp", main:"マッチポイント", sub: esc(state.players[p].name) + " さん、あと1点で勝ち" };
+  if (state.gameJustEnded && state.games.length){
+    var lg2 = state.games[state.games.length-1];
+    return { cls:"ge", main:"ゲーム終了 " + lg2.a + " - " + lg2.b, sub:"コートチェンジして次のゲームです" };
   }
-  for (var p2=0;p2<2;p2++){
-    if (gamePointFor(state,p2))
-      return { cls:"gp", main:"ゲームポイント", sub: esc(state.players[p2].name) + " さん、あと1点でこのゲームを取ります" };
+  var mpA = matchPointFor(state,0), mpB = matchPointFor(state,1);
+  if (mpA && mpB) return { cls:"mp", main:"両者マッチポイント", sub:"どちらも、あと1点で勝ち" };
+  if (mpA) return { cls:"mp", main:"マッチポイント", sub: esc(state.players[0].name) + "、あと1点で勝ち" };
+  if (mpB) return { cls:"mp", main:"マッチポイント", sub: esc(state.players[1].name) + "、あと1点で勝ち" };
+  var gpA = gamePointFor(state,0), gpB = gamePointFor(state,1);
+  if (gpA && gpB) return { cls:"gp", main:"両者ゲームポイント", sub:"どちらも、あと1点でこのゲームを取ります" };
+  if (gpA) return { cls:"gp", main:"ゲームポイント", sub: esc(state.players[0].name) + "、あと1点でこのゲームを取ります" };
+  if (gpB) return { cls:"gp", main:"ゲームポイント", sub: esc(state.players[1].name) + "、あと1点でこのゲームを取ります" };
+  if (state.midSwapDue){
+    var fms = fmtOf(state);
+    return { cls:"interval", main:"コートチェンジ", sub:"最終ゲーム" + (fms.target === 21 ? 11 : 8) + "点。左右入れ替えで切り替えてください" };
   }
   var f = fmtOf(state);
   var lead = Math.max(state.cur.a, state.cur.b);
@@ -1079,27 +1115,84 @@ function loadMatches(){
 function saveMatches(list){
   try { localStorage.setItem(LS_MATCHES, JSON.stringify(list.slice(0,60))); } catch(e){}
 }
+var _capWarned = false;
 function upsertMatch(entry){
+  var existing = loadMatches().filter(function(m){ return m.room === entry.room; })[0];
+  if (existing && existing.role === "keeper" && entry.role === "viewer"){
+    /* 操作できる記録を、同じ端末で観戦リンクを開いただけで失わない */
+    entry.role = "keeper"; entry.keeperKey = existing.keeperKey;
+    entry.v2 = existing.v2; entry.pub = existing.pub;
+  }
   var list = loadMatches().filter(function(m){ return m.room !== entry.room; });
   entry.ts = Date.now();
   list.unshift(entry); saveMatches(list);
+  if (list.length >= 60 && !_capWarned){ _capWarned = true; toast("試合一覧が上限（60件）に達しました。古い試合から消えていきます"); }
 }
 function pageBase(){
   return location.origin + location.pathname;
 }
 function keeperLink(room, key){ return pageBase() + "#m=" + room + "&k=" + key; }
 function viewerLink(room, vhash){ return pageBase() + "#m=" + room + "&v=" + vhash; }
+function keeperLink2(room, priv){ return pageBase() + "#m=" + room + "&k2=" + priv; }
+function viewerLink2(room, pub){ return pageBase() + "#m=" + room + "&p=" + pub; }
+/* 署名用の鍵 (C4): 操作リンクに秘密鍵、観戦リンクに公開鍵だけを入れる。
+   観戦リンクを持っていても、状態への正しい署名は作れない。 */
+function b64u(buf){
+  var b = new Uint8Array(buf), s = "";
+  for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function unb64u(str){
+  str = String(str).replace(/-/g, "+").replace(/_/g, "/");
+  while (str.length % 4) str += "=";
+  var bin = atob(str), b = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  return b;
+}
+function encJson(o){ return b64u(new TextEncoder().encode(JSON.stringify(o))); }
+function decJson(s){ return JSON.parse(new TextDecoder().decode(unb64u(s))); }
+function genMatchKeys(){
+  return crypto.subtle.generateKey({ name:"ECDSA", namedCurve:"P-256" }, true, ["sign", "verify"]).then(function(kp){
+    return Promise.all([ crypto.subtle.exportKey("jwk", kp.privateKey), crypto.subtle.exportKey("jwk", kp.publicKey) ]).then(function(js){
+      return { privEnc: encJson({ x: js[0].x, y: js[0].y, d: js[0].d }), pubEnc: encJson({ x: js[1].x, y: js[1].y }) };
+    });
+  });
+}
+function importPriv(enc){
+  var j = decJson(enc);
+  return crypto.subtle.importKey("jwk", { kty:"EC", crv:"P-256", x:j.x, y:j.y, d:j.d },
+    { name:"ECDSA", namedCurve:"P-256" }, false, ["sign"]);
+}
+function importPub(enc){
+  var j = decJson(enc);
+  return crypto.subtle.importKey("jwk", { kty:"EC", crv:"P-256", x:j.x, y:j.y },
+    { name:"ECDSA", namedCurve:"P-256" }, false, ["verify"]);
+}
+function signText(key, text){
+  return crypto.subtle.sign({ name:"ECDSA", hash:"SHA-256" }, key,
+    new TextEncoder().encode(text)).then(function(sig){ return b64u(sig); });
+}
+function verifyText(key, sig, text){
+  try {
+    return crypto.subtle.verify({ name:"ECDSA", hash:"SHA-256" }, key, unb64u(sig),
+      new TextEncoder().encode(text)).then(function(ok){ return !!ok; }, function(){ return false; });
+  } catch(e){ return Promise.resolve(false); }
+}
 
 /* ---------------- sync engine ---------------- */
 var Sync = {
-  client:null, brokerIdx:0, connected:false, everConnected:false, connectTimer:null,
+  clients:[], everConnected:false, _hbTimer:null, onHeartbeat:null,
   topic:null, role:null, verifyHash:null, lastSeq:-1, onState:null, onStatus:null,
   bc:null,
   setStatus: function(kind, text){ if (this.onStatus) this.onStatus(kind, text); },
+  isConnected: function(){ return this.clients.some(function(c){ return c.connected; }); },
   start: function(opts){
     this.topic = TOPIC_PREFIX + opts.room;
     this.role = opts.role; this.verifyHash = opts.verifyHash;
     this.onState = opts.onState; this.onStatus = opts.onStatus;
+    this.onHeartbeat = opts.onHeartbeat || null;
+    this.signFn = opts.sign || null; this.verifyFn = opts.verify || null;
+    this.onPresence = opts.onPresence || null;
     var self = this;
     /* BroadcastChannel fallback (same device tabs) */
     try {
@@ -1107,82 +1200,158 @@ var Sync = {
       this.bc.onmessage = function(ev){
         var d = ev.data;
         if (d && d.kind === "stamp"){ Stamps.receive(d, "bc"); return; }
+        if (d && d.kind === "hb"){ self.receiveHb(d); return; }
+        if (d && d.kind === "presence"){ self.receivePresence(d); return; }
         self.receive(d, "bc");
       };
     } catch(e){ this.bc = null; }
     this.setStatus("mid", "接続中…");
-    loadScriptSequential([
-      "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js",
-      "https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"
-    ]).then(function(){
-      self.connectBroker(0);
+    this.loadLibs(0);
+  },
+  loadLibs: function(attempt){
+    var self = this;
+    loadScriptSequential(MQTT_URLS).then(function(){
+      self.connectAll();
     }).catch(function(){
       self.setStatus("off", "中継に接続できません（同一端末の別タブとは同期できます）");
+      if (attempt < 30) setTimeout(function(){ self.loadLibs(attempt + 1); }, 20000);
     });
   },
-  connectBroker: function(idx){
+  /* 両ブローカーへ同時接続する。片方だけ届く相手とも必ず出会えるようにするため (A2) */
+  connectAll: function(){
     var self = this;
-    this.brokerIdx = idx;
+    BROKERS.forEach(function(url){ self.connectOne(url); });
+  },
+  connectOne: function(url){
+    var self = this;
     if (typeof mqtt === "undefined"){ this.setStatus("off","中継ライブラリを読み込めませんでした"); return; }
-    var clientId = "kz-" + randStr(12);
+    var entry = { client:null, connected:false };
     var client;
     try {
-      client = mqtt.connect(BROKERS[idx], {
-        clientId: clientId, reconnectPeriod: 4000, connectTimeout: 9000,
+      client = mqtt.connect(url, {
+        clientId: "kz-" + randStr(12), reconnectPeriod: 4000, connectTimeout: 9000,
         keepalive: 40, clean: true
       });
-    } catch(e){
-      if (idx+1 < BROKERS.length) return this.connectBroker(idx+1);
-      this.setStatus("off","中継に接続できません"); return;
-    }
-    this.client = client;
-    var gotConnect = false;
-    clearTimeout(this.connectTimer);
-    this.connectTimer = setTimeout(function(){
-      if (!gotConnect && idx+1 < BROKERS.length){
-        try { client.end(true); } catch(e){}
-        self.connectBroker(idx+1);
-      }
-    }, 10000);
+    } catch(e){ return; }
+    entry.client = client;
+    this.clients.push(entry);
     client.on("connect", function(){
-      gotConnect = true; self.connected = true; self.everConnected = true;
-      self.setStatus("on", "接続中（ライブ配信中）");
+      entry.connected = true; self.updateConn();
       client.subscribe(self.topic, { qos:1 }, function(err){
         if (!err && self.role === "keeper" && self._pendingState) self.publish(self._pendingState);
       });
       client.subscribe(self.topic + "/stamp", { qos:0 }, function(){});
+      client.subscribe(self.topic + "/hb", { qos:0 }, function(){});
+      client.subscribe(self.topic + "/presence", { qos:0 }, function(){});
     });
-    client.on("reconnect", function(){ self.connected=false; self.setStatus("mid","再接続中…"); });
-    client.on("offline", function(){ self.connected=false; self.setStatus("mid","再接続中…"); });
-    client.on("error", function(){ self.setStatus("mid","再接続中…"); });
+    client.on("reconnect", function(){ entry.connected = false; self.updateConn(); });
+    client.on("offline", function(){ entry.connected = false; self.updateConn(); });
+    client.on("error", function(){});
     client.on("message", function(topic, buf){
       try {
         var data = JSON.parse(buf.toString());
         if (data && data.kind === "stamp"){ Stamps.receive(data, "mqtt"); return; }
+        if (data && data.kind === "hb"){ self.receiveHb(data); return; }
+        if (data && data.kind === "presence"){ self.receivePresence(data); return; }
         self.receive(data, "mqtt");
       } catch(e){}
     });
   },
+  updateConn: function(){
+    if (this.clients.some(function(c){ return c.connected; })){
+      this.everConnected = true;
+      this.setStatus("on", "接続中（ライブ配信中）");
+    } else {
+      this.setStatus("mid", "再接続中…");
+    }
+  },
+  publishRaw: function(suffix, text){
+    var self = this, sent = false;
+    this.clients.forEach(function(en){
+      if (en.connected && en.client){
+        try { en.client.publish(self.topic + suffix, text, { retain:false, qos:0 }); sent = true; } catch(e){}
+      }
+    });
+    return sent;
+  },
   publish: function(state){
     var self = this;
     this._pendingState = state;
-    var stateJson = JSON.stringify(state);
-    return sha256hex(this.verifyHash + "|" + state.seq + "|" + stateJson).then(function(proof){
-      var payload = { state: state, seq: state.seq, proof: proof };
-      if (self.bc){ try { self.bc.postMessage(payload); } catch(e){} }
-      if (self.client && self.connected){
-        self.client.publish(self.topic, JSON.stringify(payload), { retain:true, qos:1 });
+    var snap = JSON.parse(JSON.stringify(state));
+    var stateJson = JSON.stringify(snap);
+    var run = function(){
+      var p;
+      if (self.signFn){
+        p = self.signFn(snap.seq + "|" + stateJson).then(function(sig){
+          return { state: snap, seq: snap.seq, sig: sig };
+        });
+      } else {
+        p = sha256hex(self.verifyHash + "|" + snap.seq + "|" + stateJson).then(function(proof){
+          return { state: snap, seq: snap.seq, proof: proof };
+        });
       }
-      return payload;
-    });
+      return p.then(function(payload){
+        if (self.bc){ try { self.bc.postMessage(payload); } catch(e){} }
+        var text = JSON.stringify(payload);
+        self.clients.forEach(function(en){
+          if (en.connected && en.client){
+            try { en.client.publish(self.topic, text, { retain:true, qos:1 }); } catch(e){}
+          }
+        });
+        return payload;
+      });
+    };
+    /* 署名は非同期なので、連打しても seq の順序が入れ替わらないよう直列化する (D4) */
+    this._chain = (this._chain || Promise.resolve()).then(run, run);
+    return this._chain;
+  },
+  /* 生存確認 (A5): 得点が無くても届いていることを観戦側が知るため */
+  receiveHb: function(data){
+    if (!data || data.v !== this.verifyHash) return;
+    if (this.onHeartbeat) this.onHeartbeat(data.t || Date.now());
+  },
+  startHeartbeat: function(){
+    var self = this;
+    var beat = function(){
+      var msg = { kind:"hb", t:Date.now(), v:self.verifyHash };
+      if (self.bc){ try { self.bc.postMessage(msg); } catch(e){} }
+      self.publishRaw("/hb", JSON.stringify(msg));
+    };
+    beat();
+    clearInterval(this._hbTimer);
+    this._hbTimer = setInterval(beat, 15000);
+  },
+  receivePresence: function(data){
+    if (this.onPresence) this.onPresence(data);
+  },
+  startPresence: function(tag){
+    var self = this;
+    var send = function(){
+      var m = { kind:"presence", tag:tag, t:Date.now() };
+      if (self.bc){ try { self.bc.postMessage(m); } catch(e){} }
+      self.publishRaw("/presence", JSON.stringify(m));
+    };
+    send();
+    clearInterval(this._presTimer);
+    this._presTimer = setInterval(send, 20000);
   },
   receive: function(payload, via){
     if (!payload || typeof payload.seq !== "number" || !payload.state) return;
     if (payload.seq <= this.lastSeq) return;
+    if (this.lastSeq >= 0 && payload.seq > this.lastSeq + 5000) return; /* 巨大な seq で正規の更新を止めさせない */
     var self = this;
     var stateJson = JSON.stringify(payload.state);
-    sha256hex(this.verifyHash + "|" + payload.seq + "|" + stateJson).then(function(proof){
-      if (proof !== payload.proof) return; /* 改ざん・別試合のメッセージは表示しない */
+    var check;
+    if (this.verifyFn){
+      if (!payload.sig) return; /* 署名方式の部屋では署名なしを受け付けない */
+      check = this.verifyFn(payload.sig, payload.seq + "|" + stateJson);
+    } else if (payload.proof){
+      check = sha256hex(this.verifyHash + "|" + payload.seq + "|" + stateJson).then(function(pr){
+        return pr === payload.proof;
+      });
+    } else return;
+    check.then(function(ok){
+      if (!ok) return; /* 署名・証明が合わないものは表示しない */
       if (payload.seq <= self.lastSeq) return;
       self.lastSeq = payload.seq;
       if (self.onState) self.onState(sanitizeState(payload.state), via);
@@ -1203,9 +1372,7 @@ var Stamps = {
     this.markSeen(msg.n);
     this.show(emoji, true);
     if (Sync.bc){ try { Sync.bc.postMessage(msg); } catch(e){} }
-    if (Sync.client && Sync.connected){
-      try { Sync.client.publish(Sync.topic + "/stamp", JSON.stringify(msg), { retain:false, qos:0 }); } catch(e){}
-    }
+    Sync.publishRaw("/stamp", JSON.stringify(msg));
   },
   receive: function(msg, via){
     if (!msg || msg.kind !== "stamp") return;
@@ -1239,7 +1406,7 @@ function renderBoard(prefix, state, prev){
   var f = fmtOf(state), order = dispOrder(state);
   $(prefix+"-title").textContent = state.matchName || "試合";
   $(prefix+"-sub").textContent = f.label + " ・ 先に" + f.gamesToWin + "ゲーム取った方が勝ち";
-  $(prefix+"-gnum").textContent = Math.min(state.games.length + 1, f.maxGames);
+  $(prefix+"-gnum").textContent = Math.min((state.finished || state.gameJustEnded) ? state.games.length : state.games.length + 1, f.maxGames);
   $(prefix+"-format-label").textContent = f.target + "点制";
   for (var d=0; d<2; d++){
     var p = order[d];
@@ -1249,6 +1416,7 @@ function renderBoard(prefix, state, prev){
       '<div class="pips">' + pipsHtml(state,p) + "</div>";
     $(prefix+"-name-"+d).textContent = state.players[p].name;
     $(prefix+"-team-"+d).textContent = state.players[p].team || "";
+    $(prefix+"-team-"+d).style.display = state.players[p].team ? "" : "none";
     var scoreEl = $(prefix+"-score-"+d);
     var newScore = scoreOf(state,p);
     if (prev && scoreOf(prev,p) !== newScore){
@@ -1258,12 +1426,14 @@ function renderBoard(prefix, state, prev){
     }
     scoreEl.textContent = newScore;
     $(prefix+"-side-"+d).classList.toggle("serving", state.server === p && !state.finished);
+    $(prefix+"-side-"+d).classList.toggle("pl-b", p === 1);
+    $(prefix+"-side-"+d).classList.toggle("pl-a", p === 0);
   }
   var banner = $(prefix+"-banner");
   var st = statusInfo(state);
   if (st){
     banner.className = "banner show " + st.cls;
-    banner.innerHTML = (st.cls==="win" ? '<span class="winner-name">' + st.main + "</span>" : st.main) +
+    banner.innerHTML = ((st.cls==="win" || st.cls==="win-b") ? '<span class="winner-name">' + st.main + "</span>" : st.main) +
       (st.sub ? "<small>" + st.sub + "</small>" : "");
   } else {
     banner.className = "banner"; banner.innerHTML = "";
@@ -1272,16 +1442,16 @@ function renderBoard(prefix, state, prev){
   var gh = state.games.length
     ? state.games.map(function(g,i){
         return '<span class="gs-chip">G' + (i+1) + ' <b class="num">' +
-          (state.swapped ? g.b : g.a) + " - " + (state.swapped ? g.a : g.b) + "</b></span>";
+          g.a + " - " + g.b + "</b></span>";
       }).join("")
     : '<span class="small">まだ終わったゲームはありません</span>';
   $(prefix+"-games").innerHTML = gh;
   /* rally strip */
-  var rOff = Math.max(0, state.rallies.length - 14);
-  var rh = state.rallies.length
-    ? (rOff ? '<span class="r more">…</span>' : "") + state.rallies.slice(rOff).map(function(w,i){
-        var dp = dispOrder(state).indexOf(w);
-        return '<span class="r ' + (dp===0?"a":"b") + '">' + (rOff+i+1) + "</span>";
+  var ralliesSrc = (state.gameJustEnded && state.games.length) ? state.games[state.games.length-1].rallies : state.rallies;
+  var rOff = Math.max(0, ralliesSrc.length - 14);
+  var rh = ralliesSrc.length
+    ? (rOff ? '<span class="r more">…</span>' : "") + ralliesSrc.slice(rOff).map(function(w,i){
+        return '<span class="r ' + (w===0?"a":"b") + '">' + (rOff+i+1) + "</span>";
       }).join("")
     : '<span class="small">まだ点が入っていません</span>';
   $(prefix+"-rally").innerHTML = rh;
@@ -1314,33 +1484,75 @@ function show(view){
 }
 
 /* ================= LOBBY ================= */
+function createMatch(court, formatKey){
+  var room = randStr(18);
+  var baseCfg = {
+    matchName: courtTitle(court), court: court,
+    nameA: FIXED_NAME_A, teamA: "",
+    nameB: FIXED_NAME_B, teamB: "",
+    formatKey: formatKey
+  };
+  var finishCreate = function(keeperKey, vhash, v2, pubEnc){
+    var cfg = baseCfg;
+    if (v2){ cfg.v2 = true; cfg.pub = pubEnc; }
+    try { localStorage.setItem("kzscore_cfg_" + room, JSON.stringify(cfg)); } catch(e){}
+    upsertMatch({ room:room, keeperKey:keeperKey, verifyHash:vhash, role:"keeper",
+      court:court, matchName:cfg.matchName, fixed:true, v2:!!v2, pub:pubEnc || null });
+    location.hash = v2 ? ("m=" + room + "&k2=" + keeperKey) : ("m=" + room + "&k=" + keeperKey);
+  };
+  if (window.crypto && crypto.subtle){
+    genMatchKeys().then(function(kk){
+      sha256hex(kk.pubEnc).then(function(vtag){ finishCreate(kk.privEnc, vtag, true, kk.pubEnc); });
+    }).catch(function(){
+      var keeperKey = randStr(24);
+      sha256hex(keeperKey).then(function(vhash){ finishCreate(keeperKey, vhash, false, null); });
+    });
+  } else {
+    var keeperKey = randStr(24);
+    sha256hex(keeperKey).then(function(vhash){ finishCreate(keeperKey, vhash, false, null); });
+  }
+}
 function initLobby(){
   show("lobby");
+  if (/Line\//i.test(navigator.userAgent || "")) toast("LINEのブラウザでは試合一覧が残らないことがあります。右上のメニューから『他のブラウザで開く』がおすすめです");
+  if (!storageOk()) toast("このブラウザでは記録が保存されません（プライベートモード等）。再読み込みすると消えます");
   renderMyList();
+  try {
+    var lastCfg = JSON.parse(localStorage.getItem("kzscore_lastcfg") || "null");
+    if (lastCfg){
+      if (lastCfg.court !== undefined && $("f-court")) $("f-court").value = lastCfg.court;
+      if (lastCfg.formatKey && $("f-format")) $("f-format").value = lastCfg.formatKey;
+    }
+  } catch(e){}
   $("btn-create").onclick = function(){
-    var room = randStr(18);
-    var keeperKey = randStr(24);
-    var court = $("f-court").value;
-    var cfg = {
-      matchName: courtTitle(court), court: court,
-      nameA: FIXED_NAME_A, teamA: "",
-      nameB: FIXED_NAME_B, teamB: "",
-      formatKey: $("f-format").value
-    };
-    try { localStorage.setItem("kzscore_cfg_" + room, JSON.stringify(cfg)); } catch(e){}
-    sha256hex(keeperKey).then(function(vhash){
-      upsertMatch({ room:room, keeperKey:keeperKey, verifyHash:vhash, role:"keeper",
-        court:court, matchName:cfg.matchName, fixed:true });
-      location.hash = "m=" + room + "&k=" + keeperKey;
-    });
+    var btn = $("btn-create");
+    if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = "作成中…";
+    try { localStorage.setItem("kzscore_lastcfg", JSON.stringify({ court: $("f-court").value, formatKey: $("f-format").value })); } catch(e){}
+    createMatch($("f-court").value, $("f-format").value);
   };
   $("btn-join").onclick = function(){
     var v = $("f-join").value.trim();
+    var mk2 = v.match(/#?m=([a-z0-9]+)&k2=([A-Za-z0-9\-_]+)/);
+    if (mk2){ location.hash = "m=" + mk2[1] + "&k2=" + mk2[2]; return; }
+    var mp = v.match(/#?m=([a-z0-9]+)&p=([A-Za-z0-9\-_]+)/);
+    if (mp){
+      sha256hex(mp[2]).then(function(vtag){
+        upsertMatch({ room:mp[1], verifyHash:vtag, role:"viewer", matchName:"バドミントン試合", fixed:true, v2:true, pub:mp[2] });
+        location.hash = "m=" + mp[1] + "&p=" + mp[2];
+      });
+      return;
+    }
+    var mk = v.match(/#?m=([a-z0-9]+)&k=([a-z0-9]{8,})/i);
+    if (mk){ location.hash = "m=" + mk[1] + "&k=" + mk[2]; return; }
     var m = v.match(/#?m=([a-z0-9]+)&v=([a-f0-9]{16,})/i);
-    if (!m){ toast("観戦リンクの形式が違うようです"); return; }
+    if (!m){ toast("うまく読み取れませんでした。LINEで届いたURLをそのまま貼り付けてください"); return; }
     upsertMatch({ room:m[1], verifyHash:m[2], role:"viewer", matchName:"バドミントン試合", fixed:true });
     location.hash = "m=" + m[1] + "&v=" + m[2];
   };
+}
+function fmtListDate(ts){
+  return new Date(ts).toLocaleString("ja-JP", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" });
 }
 function renderMyList(){
   var list = loadMatches(), box = $("my-list");
@@ -1349,23 +1561,41 @@ function renderMyList(){
     if (list.length) $("view-lobby").insertBefore(lc, cc);
     else $("view-lobby").insertBefore(cc, lc);
   }
-  if (!list.length){ box.innerHTML = '<p class="small">まだ試合がありません。</p>'; return; }
+  if (!list.length){ if (lc) lc.style.display = "none"; box.innerHTML = ""; return; }
+  if (lc) lc.style.display = "";
   box.innerHTML = "";
   list.forEach(function(m){
     var a = document.createElement("a");
     a.className = "match-item";
-    a.href = m.role === "keeper" ? keeperLink(m.room, m.keeperKey) : viewerLink(m.room, m.verifyHash);
+    a.href = m.role === "keeper"
+      ? (m.v2 ? keeperLink2(m.room, m.keeperKey) : keeperLink(m.room, m.keeperKey))
+      : (m.v2 ? viewerLink2(m.room, m.pub) : viewerLink(m.room, m.verifyHash));
     var title = m.court ? courtTitle(m.court) : (m.fixed ? (m.matchName || "バドミントン試合") : "バドミントン試合");
+    var subText = fmtListDate(m.ts) + " ・ #" + esc(String(m.room).slice(-4));
+    if (m.role === "keeper"){
+      try {
+        var st0 = JSON.parse(localStorage.getItem("kzscore_state_" + m.room) || "null");
+        if (st0){
+          if (st0.finished) subText = "終了 ・ ゲーム " + gamesWon(st0,0) + " - " + gamesWon(st0,1);
+          else if (st0.games.length || st0.rallies.length) subText = "進行中 ・ G" + (st0.games.length + 1) + " " + st0.cur.a + " - " + st0.cur.b;
+          else subText = "試合前";
+          subText += " ・ " + fmtListDate(m.ts);
+        }
+      } catch(e){}
+    }
     a.innerHTML =
       '<div class="mi-main"><div class="mi-name">' + esc(title) + '</div>' +
-      '<div class="mi-sub">' + new Date(m.ts).toLocaleString("ja-JP") + " ・ #" + esc(String(m.room).slice(-4)) + "</div></div>" +
+      '<div class="mi-sub">' + subText + "</div></div>" +
       '<span class="role-badge ' + m.role + '">' + (m.role==="keeper" ? "操作" : "観戦") + "</span>";
     var del = document.createElement("button");
     del.className = "mi-del"; del.textContent = "×"; del.title = "リストから消す";
     del.onclick = function(ev){
       ev.preventDefault(); ev.stopPropagation();
-      saveMatches(loadMatches().filter(function(x){ return x.room !== m.room; }));
-      renderMyList();
+      openModal("この試合をリストから消しますか？", "操作用リンクも一緒に消えます。あとから同じ試合を開くには、リンクが残っている必要があります。", function(){
+        saveMatches(loadMatches().filter(function(x){ return x.room !== m.room; }));
+        try { localStorage.removeItem("kzscore_state_" + m.room); localStorage.removeItem("kzscore_cfg_" + m.room); } catch(e){}
+        renderMyList();
+      });
     };
     a.appendChild(del);
     box.appendChild(a);
@@ -1373,44 +1603,125 @@ function renderMyList(){
 }
 
 /* ================= KEEPER ================= */
-var K = { room:null, key:null, vhash:null, state:null, undoStack:[] };
+var K = { room:null, key:null, vhash:null, state:null, undoStack:[], pendingSync:false, v2:false, pubEnc:null, privKey:null, pubKey:null, watchers:{} };
 
 function initKeeper(room, keeperKey){
   show("keeper");
+  if (!storageOk()) toast("このブラウザでは記録が保存されません（プライベートモード等）。再読み込みすると消えます");
   K.room = room; K.key = keeperKey; K.undoStack = [];
-  sha256hex(keeperKey).then(function(vhash){
-    K.vhash = vhash;
+  try { var savedUndo = JSON.parse(localStorage.getItem("kzscore_undo_" + room) || "[]"); if (Array.isArray(savedUndo)) K.undoStack = savedUndo; } catch(e){}
+  var privJwk = null;
+  try { var pj = decJson(keeperKey); if (pj && pj.d && pj.x && pj.y) privJwk = pj; } catch(e){}
+  K.v2 = !!privJwk;
+  K.pubEnc = privJwk ? encJson({ x: privJwk.x, y: privJwk.y }) : null;
+  var authP = K.v2
+    ? Promise.all([ sha256hex(K.pubEnc), importPriv(keeperKey), importPub(K.pubEnc) ]).then(function(r){
+        return { vhash: r[0], privKey: r[1], pubKey: r[2] };
+      }).catch(function(){ return { vhash: null }; })
+    : sha256hex(keeperKey).then(function(v){ return { vhash: v }; });
+  authP.then(function(auth){
+    if (!auth.vhash){ toast("操作キーを読み込めませんでした。リンクを開き直してください"); return; }
+    var vhash = auth.vhash;
+    K.vhash = vhash; K.privKey = auth.privKey || null; K.pubKey = auth.pubKey || null;
     /* restore state: local snapshot first, then retained MQTT state may override */
-    var restored = null;
+    var restored = null, rawCfg = null;
     try { restored = JSON.parse(localStorage.getItem("kzscore_state_" + room) || "null"); } catch(e){}
+    try { rawCfg = localStorage.getItem("kzscore_cfg_" + room); } catch(e){}
+    if (restored && !(restored.cur && typeof restored.cur.a === "number" && typeof restored.cur.b === "number"
+        && Array.isArray(restored.games) && Array.isArray(restored.rallies)
+        && Array.isArray(restored.players) && restored.players.length === 2)){
+      try { localStorage.removeItem("kzscore_state_" + room); } catch(e){}
+      restored = null;
+      toast("保存されていた試合データを読めなかったため、新しい試合として開きました");
+    }
+    var mode;
     if (restored && restored.room === room){
+      mode = "restored";
       K.state = sanitizeState(restored); /* 旧データの実名は表示・再送信前に固定表示へ */
       persistState();
     } else {
       var cfg = null;
-      try { cfg = JSON.parse(localStorage.getItem("kzscore_cfg_" + room) || "null"); } catch(e){}
+      try { cfg = JSON.parse(rawCfg || "null"); } catch(e){}
       cfg = sanitizeCfg(cfg) || { matchName:"バドミントン試合", court:"", nameA:FIXED_NAME_A, teamA:"", nameB:FIXED_NAME_B, teamB:"", formatKey:"21x3" };
-      try { localStorage.setItem("kzscore_cfg_" + room, JSON.stringify(cfg)); } catch(e){}
       K.state = newState(room, cfg);
+      if (rawCfg){
+        /* この端末で作った新しい部屋: 初期状態をすぐ配信する (D2) */
+        mode = "fresh";
+        try { localStorage.setItem("kzscore_cfg_" + room, JSON.stringify(cfg)); } catch(e){}
+        persistState();
+      } else {
+        /* 状態も設定も無い = 別の操作端末の可能性。進行中の試合を壊さないよう同期が終わるまで操作を止める (D1) */
+        mode = "foreign";
+        K.pendingSync = true;
+      }
     }
     Sync.lastSeq = K.state.seq;
     upsertMatch({ room:room, keeperKey:keeperKey, verifyHash:vhash, role:"keeper",
-      court:K.state.court || "", matchName:K.state.matchName, fixed:true });
+      court:K.state.court || "", matchName:K.state.matchName, fixed:true, v2:K.v2, pub:K.pubEnc });
     renderKeeper(null);
     wireKeeper();
     Sync.start({
       room: room, role:"keeper", verifyHash: vhash,
+      onPresence: function(d){
+        if (d && d.tag){
+          var isNew = !K.watchers[d.tag];
+          K.watchers[d.tag] = Date.now(); renderWatchers();
+          if (isNew && K.state && !K.pendingSync) Sync.publish(K.state);
+        }
+      },
+      sign: K.privKey ? function(text){ return signText(K.privKey, text); } : null,
+      verify: K.pubKey ? function(sig, text){ return verifyText(K.pubKey, sig, text); } : null,
       onStatus: function(kind, text){ setConn("k", kind, text); },
       onState: function(state){ /* another keeper device (same link) updated */
-        if (state.seq > K.state.seq){ K.state = state; persistState(); renderKeeper(null); }
+        if (K.pendingSync){
+          K.pendingSync = false; clearTimeout(K._syncTimer);
+          K.state = state; K.undoStack = [];
+          persistState();
+          upsertMatch({ room:room, keeperKey:keeperKey, verifyHash:vhash, role:"keeper",
+            court:state.court || "", matchName:state.matchName, fixed:true, v2:K.v2, pub:K.pubEnc });
+          renderKeeper(null);
+          toast("進行中の試合に同期しました");
+          return;
+        }
+        if (state.seq > K.state.seq){ K.state = state; K.undoStack = []; persistState(); renderKeeper(null); }
       }
     });
-    if (K.state.seq > 0 || K.state.rallies.length || K.state.games.length) Sync.publish(K.state);
+    Sync.startHeartbeat();
+    if (mode === "restored"){
+      if (K.state.seq > 0 || K.state.rallies.length || K.state.games.length) Sync.publish(K.state);
+    } else if (mode === "fresh"){
+      Sync.publish(K.state);
+    } else {
+      K._syncTimer = setTimeout(function(){
+        if (!K.pendingSync) return;
+        K.pendingSync = false;
+        try { localStorage.setItem("kzscore_cfg_" + room, JSON.stringify({ matchName:K.state.matchName, court:K.state.court || "", nameA:FIXED_NAME_A, teamA:"", nameB:FIXED_NAME_B, teamB:"", formatKey:K.state.formatKey })); } catch(e){}
+        persistState();
+        toast("同期する試合が見つからなかったため、新規の試合として開始します");
+        Sync.publish(K.state);
+      }, 4000);
+    }
+    /* D4: 最初から中継に繋がらない場合は警告帯を出す */
+    K._connTimer = setTimeout(function(){
+      if (!Sync.everConnected && K.state && !K.state.finished){
+        var al = $("k-alert");
+        if (al){ al.textContent = "⚠ 中継に接続できていません。別の端末では見られていない可能性があります。"; al.classList.remove("hidden"); }
+      }
+    }, 15000);
     startUpdatedTicker("k", function(){ return K.state ? K.state.updatedAt : 0; });
+    setInterval(renderWatchers, 15000);
+    requestWakeLock();
+    document.addEventListener("visibilitychange", function(){
+      if (document.visibilityState === "visible") requestWakeLock();
+    });
   });
+}
+function persistUndo(){
+  try { localStorage.setItem("kzscore_undo_" + K.room, JSON.stringify(K.undoStack.slice(-50))); } catch(e){}
 }
 function persistState(){
   try { localStorage.setItem("kzscore_state_" + K.room, JSON.stringify(K.state)); } catch(e){}
+  persistUndo();
 }
 function pushAndRender(prev){
   K.state.seq += 1; K.state.updatedAt = Date.now();
@@ -1418,6 +1729,10 @@ function pushAndRender(prev){
   Sync.publish(K.state);
 }
 function snapshot(){ return JSON.parse(JSON.stringify(K.state)); }
+function syncGuard(){
+  if (K.pendingSync){ toast("同期中です。少し待ってください"); return true; }
+  return false;
+}
 
 function wireKeeper(){
   var order = function(){ return dispOrder(K.state); };
@@ -1434,13 +1749,17 @@ function wireKeeper(){
     pushAndRender(prev); buzz(15);
   };
   $("k-swap").onclick = function(){
+    if (syncGuard()) return;
     if (K.state.finished) return;
     K.undoStack.push(snapshot());
     var prev = snapshot();
     K.state.swapped = !K.state.swapped;
+    if (!K.state.rallies.length && !K.state.gameJustEnded) K.state.gameStartSwapped = K.state.swapped;
+    if (K.state.midSwapDue){ K.state.midSwapDue = false; K.state.midSwapDone = true; }
     pushAndRender(prev); toast("左右を入れ替えました");
   };
   $("k-reset").onclick = function(){
+    if (syncGuard()) return;
     openModal("試合を最初からやり直しますか？", "点数・ゲーム・履歴がすべて消えます。観戦中の家族の画面も最初の状態に戻ります。", function(){
       var cfg = { matchName:K.state.matchName, court:K.state.court || "", formatKey:K.state.formatKey,
         nameA:FIXED_NAME_A, teamA:"", nameB:FIXED_NAME_B, teamB:"" };
@@ -1451,6 +1770,7 @@ function wireKeeper(){
     });
   };
   $("k-settings-apply").onclick = function(){
+    if (syncGuard()) return;
     if (K.state.finished){ toast("試合が終わっているので変更できません"); return; }
     var newFmt = $("s-format").value, newCourt = $("s-court").value;
     if (newFmt === K.state.formatKey && newCourt === (K.state.court || "")){ toast("変更はありません"); return; }
@@ -1463,6 +1783,7 @@ function wireKeeper(){
       function(){
         K.undoStack.push(snapshot());
         var prev = snapshot();
+        if (K.state.gameJustEnded){ K.state.cur = { a:0, b:0 }; K.state.rallies = []; K.state.gameJustEnded = false; }
         K.state.formatKey = newFmt;
         K.state.court = newCourt;
         K.state.matchName = courtTitle(newCourt);
@@ -1487,30 +1808,58 @@ function wireKeeper(){
         toast("設定を変更しました");
       });
   };
-  $("k-to-lobby").onclick = function(){ location.hash = ""; };
-  var vlink = viewerLink(K.room, K.vhash), klink = keeperLink(K.room, K.key);
+  $("k-to-lobby").onclick = function(){
+    if (K.state && !K.state.finished && (K.state.rallies.length || K.state.games.length)){
+      openModal("ロビーに戻りますか？", "試合の記録はこの端末に保存されています。一覧からいつでも再開できます（「1つ取り消す」の履歴は消えます）。", function(){ location.hash = ""; });
+    } else location.hash = "";
+  };
+  $("k-next-match").onclick = function(){ createMatch(K.state.court || "", K.state.formatKey); };
+  $("k-first-serve").onclick = function(){
+    if (syncGuard()) return;
+    K.undoStack.push(snapshot());
+    var prev = snapshot();
+    K.state.server = K.state.server === 0 ? 1 : 0;
+    K.state.curGameServer = K.state.server;
+    pushAndRender(prev);
+  };
+  var vlink = K.v2 ? viewerLink2(K.room, K.pubEnc) : viewerLink(K.room, K.vhash);
+  var klink = K.v2 ? keeperLink2(K.room, K.key) : keeperLink(K.room, K.key);
   $("k-viewer-link").textContent = vlink;
   $("k-keeper-link").textContent = klink;
-  $("k-line").href = "https://social-plugins.line.me/lineit/share?url=" + encodeURIComponent(vlink);
+  $("k-line").href = "https://social-plugins.line.me/lineit/share?url=" + encodeURIComponent(vlink) + "&text=" + encodeURIComponent("【ライブスコア】" + (K.state ? K.state.matchName : "バドミントン試合") + " を見られます");
   $("k-copy").onclick = function(){ copyText(vlink, "観戦リンクをコピーしました"); };
   $("k-copy-keeper").onclick = function(){ copyText(klink, "操作用リンクをコピーしました"); };
   drawQr($("k-qr"), vlink);
 }
 function buzz(ms){ if (navigator.vibrate) { try { navigator.vibrate(ms); } catch(e){} } }
 function addPoint(p){
+  if (syncGuard()) return;
   var st = K.state;
   if (st.finished){ toast("試合は終了しています"); return; }
   K.undoStack.push(snapshot()); if (K.undoStack.length > 300) K.undoStack.shift();
   var prev = snapshot();
+  if (st.gameJustEnded){
+    st.cur = { a:0, b:0 }; st.rallies = []; st.gameJustEnded = false;
+    var lgF = st.games[st.games.length-1];
+    st.gameStartSwapped = st.swapped;
+    st.curGameServer = lgF.a > lgF.b ? 0 : 1;
+  }
+  if (!st.startedAt) st.startedAt = Date.now();
   if (p===0) st.cur.a++; else st.cur.b++;
   st.rallies.push(p); st.server = p;
+  var fNow = fmtOf(st);
+  if (st.games.length === fNow.maxGames - 1 && !st.midSwapDone){
+    var swScore = fNow.target === 21 ? 11 : 8;
+    if (st.cur.a === swScore || st.cur.b === swScore) st.midSwapDue = true;
+  }
   buzz(20);
   var gw = gameWinnerByScore(st);
   if (gw >= 0){
-    st.games.push({ a: st.cur.a, b: st.cur.b, rallies: st.rallies.slice() });
-    st.cur = { a:0, b:0 }; st.rallies = [];
+    st.games.push({ a: st.cur.a, b: st.cur.b, rallies: st.rallies.slice(), sw: st.gameStartSwapped, srv: st.curGameServer });
+    st.gameJustEnded = true; /* 確定スコアを盤面に残し、次の1点で新しいゲームを始める */
+    st.midSwapDue = false; st.midSwapDone = false;
     if (gamesWon(st, gw) >= fmtOf(st).gamesToWin){
-      st.finished = true; st.winner = gw;
+      st.finished = true; st.winner = gw; st.endedAt = Date.now();
     } else {
       st.swapped = !st.swapped; /* ゲーム間はコートチェンジ */
       toast("ゲーム終了。コートチェンジして次のゲームです");
@@ -1519,20 +1868,38 @@ function addPoint(p){
   pushAndRender(prev);
 }
 function minusPoint(p){
+  if (syncGuard()) return;
   var st = K.state;
-  if (st.finished) { toast("終了した試合は修正できません。リセットしてください"); return; }
-  if (scoreOf(st,p) <= 0){ toast("0点より下にはできません"); return; }
+  if (!st.gameJustEnded && scoreOf(st,p) <= 0){ toast("0点より下にはできません"); return; }
   K.undoStack.push(snapshot());
   var prev = snapshot();
+  if (st.gameJustEnded){
+    /* 決まったゲームを開き直して修正する */
+    var wasFin = st.finished;
+    var g = st.games.pop();
+    st.cur = { a:g.a, b:g.b }; st.rallies = g.rallies.slice();
+    st.gameJustEnded = false;
+    if (wasFin){ st.finished = false; st.winner = -1; st.endedAt = 0; }
+    else st.swapped = !st.swapped; /* ゲーム終了時のコートチェンジを取り消す */
+  }
+  if (scoreOf(st,p) <= 0){ K.undoStack.pop(); toast("0点より下にはできません"); return; }
   if (p===0) st.cur.a--; else st.cur.b--;
   /* remove the most recent rally won by p in this game, if any */
   var idx = st.rallies.lastIndexOf(p); if (idx >= 0) st.rallies.splice(idx,1);
   if (st.rallies.length) st.server = st.rallies[st.rallies.length-1];
+  else if (st.games.length){ var lg = st.games[st.games.length-1]; st.server = lg.a > lg.b ? 0 : 1; }
+  else st.server = 0;
   pushAndRender(prev);
 }
 function keeperPhase(){
   if (K.state.finished) return "done";
   return (K.state.games.length === 0 && K.state.cur.a + K.state.cur.b === 0) ? "pre" : "live";
+}
+function renderWatchers(){
+  var el = $("k-watchers"); if (!el) return;
+  var now = Date.now(), n = 0;
+  Object.keys(K.watchers || {}).forEach(function(t){ if (now - K.watchers[t] < 45000) n++; });
+  el.textContent = n ? ("いま観戦中：" + n + "人") : "";
 }
 function renderKeeper(prev){
   renderBoard("k", K.state, prev);
@@ -1541,6 +1908,14 @@ function renderKeeper(prev){
   if (sf) sf.value = K.state.formatKey;
   var phase = keeperPhase();
   $("k-swap").classList.toggle("mini", phase === "live");
+    var fsBtn = $("k-first-serve");
+    if (fsBtn){
+      var pre = !K.state.finished && !K.state.games.length && !K.state.rallies.length;
+      fsBtn.classList.toggle("hidden", !pre);
+      if (pre) fsBtn.textContent = "最初のサーブ：" + (K.state.server === 0 ? "自選手" : "相手選手") + "（タップで切り替え）";
+    }
+    var nmBtn = $("k-next-match"); if (nmBtn) nmBtn.classList.toggle("hidden", phase !== "done");
+  var help = $("k-help"); if (help) help.style.display = (phase === "pre") ? "" : "none";
   if (K._phase !== phase){
     K._phase = phase;
     var orders = {
@@ -1554,35 +1929,69 @@ function renderKeeper(prev){
 }
 
 /* ================= VIEWER ================= */
-var V = { room:null, vhash:null, state:null, wakeLock:null };
-function initViewer(room, vhash){
+var V = { room:null, vhash:null, state:null, wakeLock:null, lastHb:0, resumeAt:0, pubKey:null, pubEnc:null };
+function initViewer2(room, pubEnc){
+  Promise.all([ sha256hex(pubEnc), importPub(pubEnc) ]).then(function(r){
+    initViewer(room, r[0], r[1], pubEnc);
+  }).catch(function(){ toast("観戦リンクを読み込めませんでした"); });
+}
+function vibOn(){ try { return localStorage.getItem("kzscore_vib") === "1"; } catch(e){ return false; } }
+function initViewer(room, vhash, pubKey, pubEnc){
   show("viewer");
-  V.room = room; V.vhash = vhash; V.state = null; V.lastAt = null;
+  V.room = room; V.vhash = vhash; V.state = null; V.lastAt = null; V.lastHb = 0; V.resumeAt = Date.now();
+  V.pubKey = pubKey || null; V.pubEnc = pubEnc || null;
+  V.tag = randStr(8);
   $("v-title").textContent = "試合のスコアを待っています…";
   $("v-sub").textContent = "会場でスコアが付き始めると、ここに表示されます。";
   Sync.start({
     room: room, role:"viewer", verifyHash: vhash,
+    verify: pubKey ? function(sig, text){ return verifyText(pubKey, sig, text); } : null,
     onStatus: function(kind, text){ setConn("v", kind, text); },
+    onHeartbeat: function(){ V.lastHb = Date.now(); },
     onState: function(state){
       var prev = V.state;
       V.state = state;
+      clearTimeout(V._waitTimer);
       upsertMatch({ room:room, verifyHash:vhash, role:"viewer",
-        court: state.court || "", matchName: state.matchName, fixed:true });
+        court: state.court || "", matchName: state.matchName, fixed:true, v2:!!pubEnc, pub:pubEnc || null });
       V.lastAt = Date.now();
+      if (state.finished){ try { localStorage.setItem("kzscore_state_" + room, JSON.stringify(state)); } catch(e){} }
       renderBoard("v", state, prev);
       var vsc = $("v-card-sheet"); if (vsc) vsc.classList.toggle("hidden", !state.finished);
-      buzz(30);
+      if (vibOn() && (state.finished || state.games.length > (prev ? prev.games.length : 0))) buzz(60);
     }
   });
-  startUpdatedTicker("v", function(){ return V.state ? V.state.updatedAt : 0; });
+  startUpdatedTicker("v", function(){ return V.lastAt || 0; });
+  Sync.startPresence(V.tag);
+  try {
+    var savedFin = JSON.parse(localStorage.getItem("kzscore_state_" + room) || "null");
+    if (savedFin && savedFin.finished && savedFin.room === room){
+      V.state = sanitizeState(savedFin);
+      renderBoard("v", V.state, null);
+      $("v-sub").textContent = "終了した試合の結果を表示しています";
+      var vsc0 = $("v-card-sheet"); if (vsc0) vsc0.classList.remove("hidden");
+    }
+  } catch(e){}
+  var vb = $("v-vib");
+  if (vb){
+    var syncVib = function(){ vb.textContent = "振動：" + (vibOn() ? "あり" : "なし") + "（ゲーム・試合終了のとき）"; };
+    syncVib();
+    vb.onclick = function(){ try { localStorage.setItem("kzscore_vib", vibOn() ? "0" : "1"); } catch(e){} syncVib(); };
+  }
   setInterval(updateViewerAlert, 5000);
+  V._waitTimer = setTimeout(function(){
+    if (!V.state) $("v-sub").textContent = "まだスコアが届いていません。リンクが正しいか、会場で試合が始まっているか確認してください。";
+  }, 20000);
   document.querySelectorAll("#v-stamps button").forEach(function(b){
     b.onclick = function(){ Stamps.send(b.getAttribute("data-e")); };
   });
   $("v-to-lobby").onclick = function(){ location.hash = ""; };
+  ["v-score-0", "v-score-1", "v-banner"].forEach(function(id){
+    var el = $(id); if (el) el.setAttribute("aria-live", "polite");
+  });
   requestWakeLock();
   document.addEventListener("visibilitychange", function(){
-    if (document.visibilityState === "visible") requestWakeLock();
+    if (document.visibilityState === "visible"){ V.resumeAt = Date.now(); requestWakeLock(); }
   });
 }
 function requestWakeLock(){
@@ -1594,7 +2003,9 @@ function requestWakeLock(){
 /* ---------------- shared UI helpers ---------------- */
 function updateViewerAlert(){
   var a = $("v-alert"); if (!a) return;
-  var stale = !!(V.state && !V.state.finished && V.lastAt && (Date.now() - V.lastAt > 30000));
+  var lastSeen = Math.max(V.lastAt || 0, V.lastHb || 0);
+  var stale = !!(V.state && !V.state.finished && lastSeen && (Date.now() - lastSeen > 45000)
+    && (Date.now() - (V.resumeAt || 0) > 20000));
   a.classList.toggle("hidden", !stale);
 }
 function setConn(prefix, kind, text){
@@ -1608,7 +2019,7 @@ function setConn(prefix, kind, text){
         clearTimeout(window.__kAlertT); window.__kAlertT = null;
         al.classList.add("hidden");
       } else if (Sync.everConnected && !window.__kAlertT){
-        window.__kAlertT = setTimeout(function(){ al.classList.remove("hidden"); }, 6000);
+        window.__kAlertT = setTimeout(function(){ al.textContent = "⚠ 配信が止まっています。電波の良い場所で、自動でつなぎ直しています。"; al.classList.remove("hidden"); }, 6000);
       }
     }
   }
@@ -1636,7 +2047,7 @@ function copyText(text, doneMsg){
 }
 function drawQr(box, text){
   function render(){
-    if (typeof qrcode === "undefined"){ box.innerHTML = ""; return; }
+    if (typeof qrcode === "undefined"){ box.innerHTML = '<span class="small">通信が弱くQRを作れませんでした。リンクをコピーして送ってください</span>'; return; }
     try {
       var qr = qrcode(0, "M"); qr.addData(text); qr.make();
       box.innerHTML = qr.createSvgTag({ cellSize:3, margin:6, scalable:true });
@@ -1646,7 +2057,7 @@ function drawQr(box, text){
   loadScriptSequential([
     "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js",
     "https://unpkg.com/qrcode-generator@1.4.4/qrcode.min.js"
-  ]).then(render).catch(function(){ box.innerHTML = ""; });
+  ]).then(render).catch(function(){ box.innerHTML = '<span class="small">通信が弱くQRを作れませんでした。リンクをコピーして送ってください</span>'; });
 }
 var modalCb = null;
 function openModal(title, body, cb){
@@ -1654,6 +2065,9 @@ function openModal(title, body, cb){
   modalCb = cb; $("modal-bg").classList.add("show");
 }
 $("modal-cancel").onclick = function(){ $("modal-bg").classList.remove("show"); modalCb = null; };
+$("modal-bg").addEventListener("click", function(ev){
+  if (ev.target === $("modal-bg")){ $("modal-bg").classList.remove("show"); modalCb = null; }
+});
 $("modal-ok").onclick = function(){
   $("modal-bg").classList.remove("show");
   if (modalCb) modalCb(); modalCb = null;
@@ -1663,7 +2077,9 @@ $("modal-ok").onclick = function(){
 var booted = false;
 function route(){
   var p = parseHash();
-  if (p.m && p.k){ initKeeper(p.m, p.k); }
+  if (p.m && p.k2){ initKeeper(p.m, p.k2); }
+  else if (p.m && p.k){ initKeeper(p.m, p.k); }
+  else if (p.m && p.p){ initViewer2(p.m, p.p); }
   else if (p.m && p.v){ initViewer(p.m, p.v); }
   else {
     if (booted){ location.reload(); return; } /* leaving a live screen: reset sync cleanly */
@@ -1731,9 +2147,10 @@ function ssBuildColumns(game, discipline, targetPoints) {
       var scoreVal = rally.scoringSide === "left" ? rally.teamLeftScore : rally.teamRightScore;
       var isFinalRally = i === game.rallies.length - 1;
       /* §9-1: scoreVal===30 判定は21点制向けのまま（15点制キャップ21-20は丸囲みされない） */
+      var capVal = targetPoints === 15 ? 21 : 30;
       var isWinningScore = isFinalRally && (
         (scoreVal >= targetPoints && Math.abs(rally.teamLeftScore - rally.teamRightScore) >= 2) ||
-        scoreVal === 30
+        scoreVal === capVal
       );
       addColumn(targetPlayerId, { text: String(scoreVal), isCircled: isWinningScore });
       if (!deuceSlashAdded &&
@@ -1771,10 +2188,13 @@ function ssGridRows(record, game, metaAff) {
   var affR = (metaAff && metaAff.right) || record.teamRightAffiliation || "―";
   var isLeftInitialServer = game.initialServerTeam === "left";
   var gameNumber = (game.gameIndex || 0) + 1;
-  /* §9-3: L/R はゲーム番号の偶奇のみで決める */
-  var leftCourtLetter = gameNumber % 2 === 1 ? "L" : "R";
-  var rightCourtLetter = gameNumber % 2 === 1 ? "R" : "L";
-  var leftWon = game.teamLeftScore > game.teamRightScore; /* §9-4: 進行中でも多い側が丸囲み */
+  /* L/R はそのゲームの開始コート（initialLeftCourtSide）で決める。記録が無い旧データだけ偶奇で代用 */
+  var leftCourtLetter = game.initialLeftCourtSide
+    ? (game.initialLeftCourtSide === "left" ? "L" : "R")
+    : (gameNumber % 2 === 1 ? "L" : "R");
+  var rightCourtLetter = leftCourtLetter === "L" ? "R" : "L";
+  /* 進行中のゲームは勝者がいないので丸囲みにしない。同点なら両方なし */
+  var leftWon = game.isFinished === false ? null : (game.teamLeftScore > game.teamRightScore);
   function makeRow(name, affiliation, sr, lr, pid, finalScore, finalCircled, isP2) {
     var cells = [], entries = [];
     for (var c = 0; c < totalCols; c++) {
@@ -1787,12 +2207,12 @@ function ssGridRows(record, game, metaAff) {
   }
   var rows = [];
   rows.push(makeRow(leftP1, affL, isLeftInitialServer ? "S" : "R", leftCourtLetter, leftP1Id,
-                    String(game.teamLeftScore), leftWon, false));
+                    String(game.teamLeftScore), leftWon === true, false));
   if (discipline === "doubles") {
     rows.push(makeRow(leftP2, null, "―", "―", leftP2Id, null, false, true));
   }
   rows.push(makeRow(rightP1, affR, isLeftInitialServer ? "R" : "S", rightCourtLetter, rightP1Id,
-                    String(game.teamRightScore), !leftWon, false));
+                    String(game.teamRightScore), leftWon === false, false));
   if (discipline === "doubles") {
     rows.push(makeRow(rightP2, null, "―", "―", rightP2Id, null, false, true));
   }
@@ -1873,7 +2293,7 @@ function ssBuildRecordFromState(state, fmt) {
       return rally;
     });
   }
-  function makeGame(idx, ga, gb, winners, initialServerIdx, isFinished) {
+  function makeGame(idx, ga, gb, winners, initialServerIdx, isFinished, startSwapped) {
     return {
       gameIndex: idx,
       teamLeftScore: ga,
@@ -1885,22 +2305,24 @@ function ssBuildRecordFromState(state, fmt) {
       initialServerPlayerName: initialServerIdx === 0 ? pA.name : pB.name,
       initialReceiverPlayerId: initialServerIdx === 0 ? "p_r1" : "p_l1",
       initialReceiverPlayerName: initialServerIdx === 0 ? pB.name : pA.name,
-      initialLeftCourtSide: "left",
-      initialRightCourtSide: "right",
+      initialLeftCourtSide: startSwapped ? "right" : "left",
+      initialRightCourtSide: startSwapped ? "left" : "right",
       teamLeftPlayers: [{ id: "p_l1", name: pA.name }],
       teamRightPlayers: [{ id: "p_r1", name: pB.name }],
       rallies: synthRallies(winners, initialServerIdx)
     };
   }
   var games = [];
-  var nextInitial = 0; /* 第1ゲームの初期サーバーは選手A（本体 newState の server:0） */
+  var nextInitial = 0; /* 記録が無い場合は第1ゲーム=選手A、以降は前ゲーム勝者 */
   (state.games || []).forEach(function (g, idx) {
-    games.push(makeGame(idx, g.a, g.b, g.rallies || [], nextInitial, true));
+    var srvIdx = typeof g.srv === "number" ? g.srv : nextInitial;
+    games.push(makeGame(idx, g.a, g.b, g.rallies || [], srvIdx, true, !!g.sw));
     nextInitial = g.a > g.b ? 0 : 1; /* 次ゲームの先行サーブは前ゲーム勝者 */
   });
-  var hasCurrent = (state.rallies && state.rallies.length > 0) || state.cur.a > 0 || state.cur.b > 0;
+  var hasCurrent = !state.gameJustEnded && ((state.rallies && state.rallies.length > 0) || state.cur.a > 0 || state.cur.b > 0);
   if (!state.finished && hasCurrent) {
-    games.push(makeGame(games.length, state.cur.a, state.cur.b, state.rallies || [], nextInitial, false));
+    var curSrv = typeof state.curGameServer === "number" ? state.curGameServer : nextInitial;
+    games.push(makeGame(games.length, state.cur.a, state.cur.b, state.rallies || [], curSrv, false, !!state.gameStartSwapped));
   }
   var gameScores = games.map(function (g) { return { left: g.teamLeftScore, right: g.teamRightScore }; });
   /* winnerName: reference buildCurrentMatchRecord の分岐を当アプリの状態に合わせて再現 */
@@ -1910,13 +2332,19 @@ function ssBuildRecordFromState(state, fmt) {
   } else {
     var wA = 0, wB = 0;
     games.forEach(function (g) { if (g.isFinished === false) return; if (g.teamLeftScore > g.teamRightScore) wA++; else if (g.teamRightScore > g.teamLeftScore) wB++; });
-    if (wA > 0 || wB > 0) winnerName = (wA > wB ? pA.name : pB.name) + " (リード)";
+    if (wA > wB) winnerName = pA.name + " (リード)";
+    else if (wB > wA) winnerName = pB.name + " (リード)";
+    else if (wA > 0) winnerName = "ゲーム " + wA + " - " + wB + "（試合中）";
   }
   var ts = state.updatedAt || Date.now();
+  function hhmm(t2){ if (!t2) return ""; var d = new Date(t2); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
   return {
     id: state.room,
     date: new Date(ts).toLocaleDateString("ja-JP"),
     timestamp: ts,
+    courtNumber: state.court || "",
+    startTime: hhmm(state.startedAt),
+    endTime: hhmm(state.endedAt),
     tournamentName: state.matchName || "バドミントン試合",
     discipline: "singles",
     ruleName: fmt.label,
@@ -2013,16 +2441,22 @@ function ssDisplayRecord(rec) {
   return c;
 }
 function ssInitMeta(rec) {
+  var saved = SS.savedMeta || null;
   SS.meta = {
-    tournamentName: rec ? (rec.tournamentName || "") : "",
+    tournamentName: "",
     venue: rec ? (rec.venue || "") : "",
     courtNumber: rec ? (rec.courtNumber || "") : "",
     matchNumber: rec ? (rec.matchNumber || "") : "",
     nameA: "", nameB: "",
     affL: "", affR: "",
-    shuttles: rec && rec.shuttlesUsed ? rec.shuttlesUsed : 2,
+    shuttles: rec && rec.shuttlesUsed ? rec.shuttlesUsed : "",
     remarks: ""
   };
+  if (saved) {
+    ["tournamentName", "venue", "courtNumber", "matchNumber", "affL", "affR", "shuttles", "remarks"].forEach(function (k) {
+      if (saved[k] !== undefined && saved[k] !== "") SS.meta[k] = saved[k];
+    });
+  }
 }
 function ssEffAff(rec) {
   return {
@@ -2041,6 +2475,11 @@ function openSheet() {
   ssUpdateZoom();
 }
 function closeSheet() {
+  if (SS.meta) {
+    var m2 = JSON.parse(JSON.stringify(SS.meta));
+    m2.nameA = ""; m2.nameB = ""; /* 名前は仕様どおり保持しない。それ以外は次回開いた時に引き継ぐ */
+    SS.savedMeta = m2;
+  }
   $("sheet-overlay").classList.add("ss-hidden");
   SS.meta = null; /* シート専用名は閉じたら破棄（保存も送信もしない） */
   var na = $("ss-m-namea"), nb = $("ss-m-nameb");
@@ -2064,7 +2503,7 @@ function ssRenderGameGrid(rec, game) {
   var rows = built.rows, totalCols = built.totalCols;
   var gameNumber = (game.gameIndex || 0) + 1;
   var finalText = game.teamLeftScore + "-" + game.teamRightScore;
-  var leaderName = built.leftWon ? rec.teamLeftName : rec.teamRightName;
+  var leaderName = built.leftWon === null ? "同点" : (built.leftWon ? rec.teamLeftName : rec.teamRightName);
   var html = '<div class="ss-game score-sheet-page">';
   html += '<div class="ss-game-bar"><span>第 ' + gameNumber + ' ゲーム (GAME ' + gameNumber + ')</span><span class="meta">';
   if (game.startTime) html += '<span>開始: ' + esc(game.startTime) + '</span>';
@@ -2123,7 +2562,7 @@ function ssRenderOfficial(rec) {
   var m = SS.meta, eff = ssEffAff(rec);
   var gamesEff = ssEffectiveGames(rec);
   var html = '<div class="ss-paper score-sheet-page">';
-  html += '<div class="ss-doc-head"><div class="sub">公益財団法人 日本バドミントン協会 公認審判員規程 準拠</div>' +
+  html += '<div class="ss-doc-head"><div class="sub">公式記録用紙の様式に準じたスコアシート</div>' +
     '<h1>公式記録用スコアシート</h1><div class="en">OFFICIAL BADMINTON SCORE SHEET</div></div>';
   html += '<table class="ss-meta-table"><tbody>' +
     '<tr><td class="k">大会名</td><td style="font-weight:600;">' + esc(m.tournamentName) + '</td>' +
@@ -2133,7 +2572,7 @@ function ssRenderOfficial(rec) {
     '<tr><td class="k">コート</td><td class="bold">' + esc(m.courtNumber) + '</td>' +
     '<td class="k2">試合番号</td><td class="bold">' + esc(m.matchNumber) + '</td>' +
     '<td class="k2">開始/終了</td><td class="mono" style="font-size:11px;">' + esc(rec.startTime || "―") + ' 〜 ' + esc(rec.endTime || "―") + '</td>' +
-    '<td class="k2">使用球</td><td class="mono">' + esc(m.shuttles) + ' 個</td></tr>' +
+    '<td class="k2">使用球</td><td class="mono">' + (Number(m.shuttles) > 0 ? esc(m.shuttles) + ' 個' : '―') + '</td></tr>' +
     '</tbody></table>';
   /* 結果要約 */
   var lw = 0, rw = 0;
@@ -2148,7 +2587,8 @@ function ssRenderOfficial(rec) {
       var g = rec.gameScores[idx];
       if (!g) { h += '<td class="gscore">―</td>'; continue; }
       var v = side === "left" ? g.left : g.right;
-      var win = side === "left" ? g.left > g.right : g.right > g.left;
+      var gfin = !gamesEff[idx] || gamesEff[idx].isFinished !== false;
+      var win = gfin && (side === "left" ? g.left > g.right : g.right > g.left);
       h += '<td class="gscore">' + (win ? '<span class="ss-circle">' + v + '</span>' : "<span>" + v + "</span>") + '</td>';
     }
     return h;
@@ -2221,6 +2661,12 @@ function ssRenderList(recs) {
   return html + '</div>';
 }
 /* ---------- 全体描画 ---------- */
+function ssRecordLabel(r) {
+  var t = r.timestamp ? new Date(r.timestamp) : null;
+  var hm = t ? ("0" + t.getHours()).slice(-2) + ":" + ("0" + t.getMinutes()).slice(-2) : (r.date || "");
+  var sc = (r.gameScores || []).map(function (g) { return g.left + "-" + g.right; }).join(" / ");
+  return (r.courtNumber ? "第" + r.courtNumber + "コート " : "") + hm + (sc ? " " + sc : "") + (r.isFinished ? " 終了" : " 進行中");
+}
 function ssRender() {
   var rec = ssActiveRecord(); if (!rec) return;
   /* タブの見た目 */
@@ -2235,8 +2681,7 @@ function ssRender() {
     var sel = $("ss-matchsel");
     sel.innerHTML = SS.records.map(function (r) {
       return '<option value="' + esc(r.id) + '"' + (r.id === rec.id ? " selected" : "") + '>' +
-        esc(r.date) + " - " + esc(r.teamLeftName) + " vs " + esc(r.teamRightName) +
-        " (" + esc(r.tournamentName || "練習試合") + ")</option>";
+        esc(ssRecordLabel(r)) + "</option>";
     }).join("");
   } else selWrap.style.display = "none";
   $("ss-meta-editor").classList.toggle("ss-hidden", !SS.metaOpen);
