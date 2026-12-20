@@ -3520,21 +3520,24 @@ var sync = {client:null, connected:false, room:"", bc:null, lastEdit:0, configTs
 // when the app did not write it (see shouldConnectMqtt).
 var _ownHashRoom = "";
 function defaultState(){
-  return { meta:{name:"", date:"", venue:"", courts:4, start:"09:30", interval:12, detail:"full", notice:"", autoFlow:false, signOff:false},
-           events:[], results:{}, live:{}, liveCourt:{}, liveScore:{}, open:{}, trash:[], upsetSessions:{}, roster:[], pending:{}, mqttShared:false, configTs:0, created:Date.now() };
+  return { meta:{name:"", date:"", venue:"", courts:4, start:"09:30", interval:12, detail:"full", notice:"", autoFlow:false, signOff:false, holdSec:60},
+           events:[], results:{}, live:{}, liveCourt:{}, liveScore:{}, open:{}, trash:[], upsetSessions:{}, roster:[], pending:{}, voided:[], mqttShared:false, configTs:0, created:Date.now() };
 }
 function normalizeState(st){
   if (!st) return st;
   st.live = st.live || {}; st.liveCourt = st.liveCourt || {}; st.trash = st.trash || []; st.open = st.open || {}; st.upsetSessions = st.upsetSessions || {};
   st.roster = Array.isArray(st.roster) ? st.roster : [];
   st.pending = st.pending || {};
+  st.voided = Array.isArray(st.voided) ? st.voided : [];
   st.liveScore = st.liveScore || {};
+  st.liveMeta = st.liveMeta || {};
   if (st.mqttShared == null) st.mqttShared = false;
   st.tombstones = st.tombstones || {}; if (st.liveTs == null) st.liveTs = 0;
   st.meta = st.meta || {}; st.meta.detail = "full"; // score entry is always required
   if (st.meta.notice == null) st.meta.notice = "";
   if (st.meta.autoFlow == null) st.meta.autoFlow = false;
   if (st.meta.signOff == null) st.meta.signOff = false;
+  if (st.meta.holdSec == null) st.meta.holdSec = 60;
   if (st.configTs == null) st.configTs = 0;
   migrateUpsetSessions(st);
   return st;
@@ -3838,9 +3841,25 @@ var VIEWER = __VIEWER_KEYS;
 function srvIsViewer(){ return typeof srv !== "undefined" && srv && srv.role === "viewer" && !VIEWER; }
 function canEdit(){ return !VIEWER && !srvIsViewer(); }
 var _lastUndo = null;
-function setResult(mid, rec, isUndo){
-  if (VIEWER) return;
-  if (srvIsViewer()){ showSrvViewerBar(true); showToastMsg("観戦者として接続中のため、結果を入力できません"); return; }
+function setResult(mid, rec, isUndo, opts){
+  opts = opts || {};
+  if (VIEWER) return false;
+  if (srvIsViewer()){ showSrvViewerBar(true); showToastMsg("観戦者として接続中のため、結果を入力できません"); return false; }
+  // Correction impact guard (batch 13, fatal #2): a correction
+  // that changes a downstream pairing is confirmed (tier B) or
+  // blocked (tier C) before anything is written. Tier A (no
+  // decided slot changes — including first entries and score-only
+  // fixes) saves exactly as before, with no dialog.
+  if (!opts.confirmed && !opts.force){
+    var imp0 = impactOf(mid, rec);
+    if (impactTier(imp0) !== "A"){
+      opts.isUndo = isUndo;
+      if (typeof showImpactDialog === "function") showImpactDialog(mid, rec, imp0, opts);
+      else showToastMsg("次の試合に影響するため、この結果は直せません。本部に確認してください");
+      return false;
+    }
+    if (!opts.affects) opts.affects = imp0;
+  }
   if (!isUndo) _lastUndo = {mid: mid, prev: state.results[mid] ? JSON.parse(JSON.stringify(state.results[mid])) : null};
   if (rec) { rec.ts = Date.now(); state.results[mid] = rec; if (state.tombstones) delete state.tombstones[mid]; }
   else { delete state.results[mid]; state.tombstones = state.tombstones || {}; state.tombstones[mid] = Date.now(); }
@@ -3850,17 +3869,29 @@ function setResult(mid, rec, isUndo){
   if (typeof _refDrafts !== "undefined" && _refDrafts[mid]){ delete _refDrafts[mid]; refSaveDrafts(); }
   if (state.live) delete state.live[mid];
   if (state.liveCourt) delete state.liveCourt[mid];
+  if (state.liveMeta) delete state.liveMeta[mid];
   if (state.liveScore) delete state.liveScore[mid];
+  // Batch 14 (finding 10): a saved result retires any pending
+  // sign-off for the same match, so a stale referee submission
+  // can never be confirmed over an HQ entry afterwards.
+  if (state.pending) delete state.pending[mid];
+  clearLivePendingFor(mid);
+  if (opts.onSaved) opts.onSaved();
+  applyImpactCleanup(mid, opts);
   touchLive();
-  srvResultOp(mid);
+  srvResultOp(mid, opts);
   var _rf = findMatchGlobal(mid); if (_rf) reevalAutoWalkovers(_rf.ev);
+  if (rec && !isUndo) noteResultHold(mid);
   sync.lastEdit = Date.now(); invalidateCaches(); saveState(); publishState(); render();
   if (!isUndo) showUndoToast();
   var n = Object.keys(state.results).length;
   if (!isUndo && n > 0 && n % 20 === 0) pushSnapshot("自動バックアップ（結果" + n + "件時点）");
   // Auto-flow (batch 9): a recorded result frees its court — when
   // the desk enabled it, the next match walks on by itself.
+  // Matches whose pairing this result just decided wait out the
+  // correction window first (batch 13 hold).
   if (rec && !isUndo) maybeAutoFlow();
+  return true;
 }
 // ===== open (exhibition) matches =====
 // When a match ends as a score-less walkover (usually a same-day
@@ -3894,6 +3925,7 @@ function clearOpenMatch(mid){
   if (state.open) delete state.open[mid];
   if (state.live) delete state.live[mid];
   if (state.liveCourt) delete state.liveCourt[mid];
+  if (state.liveMeta) delete state.liveMeta[mid];
   touchLive(); touchConfig(); render();
 }
 function setOpenScore(mid, winner, score){
@@ -3902,13 +3934,17 @@ function setOpenScore(mid, winner, score){
   o.winner = winner || null; o.score = score || ""; o.ts = Date.now();
   if (state.live) delete state.live[mid];
   if (state.liveCourt) delete state.liveCourt[mid];
+  if (state.liveMeta) delete state.liveMeta[mid];
   touchLive(); touchConfig(); render();
 }
 function undoLast(){
   if (!_lastUndo) return;
-  var u = _lastUndo; _lastUndo = null;
-  setResult(u.mid, u.prev, true);
-  hideToast();
+  var u = _lastUndo;
+  // The undo is a correction like any other: it passes the same
+  // impact guard, and the entry survives until the save lands
+  // (a blocked undo shows the reason and the exits, it does not
+  // silently lose the way back).
+  setResult(u.mid, u.prev, true, { onSaved: function(){ _lastUndo = null; hideToast(); } });
 }
 // ===== gekokujo (下克上) as a standard event format =====
 // A gekokujo event is an ordinary event with format "gekokujo":
@@ -4110,8 +4146,8 @@ function gekoGenerateRound(ev){
   if (made.length < 2){ alert("2面以上のコートで試合を組めません（各コートに2件必要です。参加者または配置を確認してください）"); return "courts"; }
   ev.gekoMatches = (ev.gekoMatches || []).concat(made);
   g.round = r; g.started = true;
-  state.live = state.live || {}; state.liveCourt = state.liveCourt || {};
-  made.forEach(function(m){ state.live[m.id] = Date.now(); state.liveCourt[m.id] = m.court; });
+  state.live = state.live || {}; state.liveCourt = state.liveCourt || {}; state.liveMeta = state.liveMeta || {};
+  made.forEach(function(m){ var _now = Date.now(); state.live[m.id] = _now; state.liveCourt[m.id] = m.court; state.liveMeta[m.id] = { by:"hq", dev:devId(), began:_now, pids:[m.p1, m.p2].filter(Boolean), t:_now }; });
   touchLive();
   made.forEach(function(m){ srvLiveOp(m.id, "set"); });
   touchConfig(); render();
@@ -4315,7 +4351,7 @@ function applyLeagueTournament(w){
   state.meta = built.meta;
   state.events = built.events;
   state.results = built.results;
-  state.live = {}; state.liveCourt = {}; state.open = {}; state.trash = [];
+  state.live = {}; state.liveCourt = {}; state.liveMeta = {}; state.open = {}; state.trash = [];
   invalidateCaches();
   commitResultDiff(_rb);
   touchConfig();
@@ -4801,6 +4837,14 @@ function validateEvents(){
     Object.keys(state.pending || {}).forEach(function(mid){ var r = state.results[mid]; if (!(r && r.winner)) n++; });
     if (n) warns.push({ ev: "進行ボード", text: "サイン待ちが " + n + " 件あります（進行ボードで確定してください）" });
   })();
+  if (typeof _oldVerWarn !== "undefined" && typeof impactMatchLabel === "function"){
+    Object.keys(state.liveScore || {}).forEach(function(mid){
+      var rec = state.liveScore[mid];
+      if (!rec || !rec.lease) return;
+      if ((rec.lease.sw || 0) >= 3) warns.push({ ev: "進行ボード", text: impactMatchLabel(mid) + " は入力端末が" + rec.lease.sw + "回切り替わりました。点数を確認してください" });
+      if (_oldVerWarn[mid]) warns.push({ ev: "進行ボード", text: impactMatchLabel(mid) + " は古いバージョンの端末が入力しています。点数を確認してください" });
+    });
+  }
   restWarnings().forEach(function(w){ warns.push(w); });
   checkinWarnings().forEach(function(w){ warns.push(w); });
   return warns;
@@ -5112,7 +5156,7 @@ var _pubTimer = null;
 function publishState(){
   if (typeof window !== "undefined" && window.__VIEWER_BUILD__) return; // viewer build never writes to the room
   if (srvActive()) return; // server mode: changes travel as ops, not whole states
-  var payload = {type:"state", from: CLIENT_ID, configTs: state.configTs||0, meta: state.meta, events: state.events, results: state.results, live: state.live||{}, liveCourt: state.liveCourt||{}, liveTs: state.liveTs||0, liveScore: state.liveScore||{}, tombstones: state.tombstones||{}, trash: state.trash||[], open: state.open||{}, upset: state.upsetSessions||{}, roster: state.roster||[], pending: state.pending||{}};
+  var payload = {type:"state", from: CLIENT_ID, configTs: state.configTs||0, meta: state.meta, events: state.events, results: state.results, live: state.live||{}, liveCourt: state.liveCourt||{}, liveMeta: state.liveMeta||{}, liveTs: state.liveTs||0, liveScore: state.liveScore||{}, tombstones: state.tombstones||{}, trash: state.trash||[], open: state.open||{}, upset: state.upsetSessions||{}, roster: state.roster||[], pending: state.pending||{}, voided: state.voided||[]};
   if (sync.bc) try{ sync.bc.postMessage(payload); }catch(e){}
   if (_pubTimer) clearTimeout(_pubTimer);
   _pubTimer = setTimeout(function(){ mqttSendState(payload); }, 600);
@@ -5241,18 +5285,19 @@ function receiveState(payload, local){
   });
   // results: per-match merge by ts, honoring tombstones
   var rr = payload.results || {};
+  var changedResults = [];
   Object.keys(rr).forEach(function(mid){
     var tb = state.tombstones[mid] || 0;
     if ((rr[mid].ts||0) <= tb) return; // deleted after this copy was made
     var cur = state.results[mid];
-    if (!cur || (rr[mid].ts||0) > (cur.ts||0)){ state.results[mid] = rr[mid]; if (tb) delete state.tombstones[mid]; changed = true; if (state.liveScore && state.liveScore[mid]) delete state.liveScore[mid]; }
+    if (!cur || (rr[mid].ts||0) > (cur.ts||0)){ state.results[mid] = rr[mid]; if (tb) delete state.tombstones[mid]; changed = true; changedResults.push(mid); if (state.liveScore && state.liveScore[mid]) delete state.liveScore[mid]; }
   });
   // live (in-progress) state: adopted wholesale from the sender
   // with the newest liveTs, independent of the config branch —
   // a match start must reach other devices even when no setting
   // changed (external review S-4, 2026-11-15).
   if ((payload.liveTs||0) > (state.liveTs||0)){
-    state.live = payload.live || {}; state.liveCourt = payload.liveCourt || {}; state.liveTs = payload.liveTs; changed = true;
+    state.live = payload.live || {}; state.liveCourt = payload.liveCourt || {}; state.liveMeta = payload.liveMeta || {}; state.liveTs = payload.liveTs; changed = true;
     // a rally broadcast dies with its live match, and (for senders
     // new enough to carry the field) when they stop publishing it
     if (state.liveScore){
@@ -5262,13 +5307,33 @@ function receiveState(payload, local){
       });
     }
   }
-  // liveScore (rally-by-rally broadcast): per-match merge by ts,
-  // the same rule the open/pending maps use
+  // liveScore (rally-by-rally broadcast): lease merge (batch 14).
+  // Same device: higher seq wins. Different devices: a legitimate
+  // takeover (prev points at the current holder) wins; simultaneous
+  // starts converge on the smaller (since, dev) regardless of
+  // arrival order. A legacy record (no v) never overwrites a live
+  // lease and flags the board warning instead.
   var lq = payload.liveScore || {};
   Object.keys(lq).forEach(function(mid){
     if (state.results[mid] && state.results[mid].winner) return; // a decided match has no broadcast
+    var inc = lq[mid]; if (!inc) return;
     var curL = state.liveScore && state.liveScore[mid];
-    if (!curL || (lq[mid].ts||0) > (curL.ts||0)){ state.liveScore = state.liveScore || {}; state.liveScore[mid] = lq[mid]; changed = true; }
+    if (!inc.v && curL && curL.lease && curL.lease.dev){
+      _oldVerWarn[mid] = 1;
+      if (leaseStatus(mid) === "inputting") return;
+      state.liveScore[mid] = inc; changed = true; return;
+    }
+    if (leaseMergeTake(curL, inc)){
+      var wasOwner = leaseMode(mid) === "owner" && curL && curL.lease && curL.lease.dev === devId();
+      var myText = wasOwner ? leaseCurText(curL) : null;
+      var myRallies = wasOwner ? leaseRallyCount(curL) : 0;
+      state.liveScore = state.liveScore || {};
+      state.liveScore[mid] = inc; changed = true;
+      leaseNoteSeen(mid, inc);
+      if (wasOwner && inc.lease && inc.lease.dev !== devId()){
+        leaseDemote(mid, inc, { unacked: Math.max(0, myRallies - leaseRallyCount(inc)), myText: myText });
+      }
+    }
   });
   // open (exhibition) matches: per-match merge by ts
   var oo = payload.open || {};
@@ -5294,11 +5359,24 @@ function receiveState(payload, local){
     var cur = state.pending[mid];
     if (!cur || (rec.ts || 0) > (cur.ts || 0)){ state.pending[mid] = rec; changed = true; }
   });
+  // voided records (batch 13): union by identity, like pending;
+  // the config branch below replaces the list wholesale when the
+  // sender's config is newer (that is how restores propagate).
+  if (Array.isArray(payload.voided)){
+    state.voided = state.voided || [];
+    var vkeys = {};
+    state.voided.forEach(function(v){ vkeys[v.mid + "|" + v.ts + "|" + v.byResult] = 1; });
+    payload.voided.forEach(function(v){
+      var k = v.mid + "|" + v.ts + "|" + v.byResult;
+      if (!vkeys[k]){ state.voided.push(v); vkeys[k] = 1; changed = true; }
+    });
+  }
   // config: newer configTs wins
   if ((payload.configTs||0) > (state.configTs||0) && Date.now() - sync.lastEdit > 2500){
-    state.meta = payload.meta; state.events = payload.events; state.trash = payload.trash || []; state.open = payload.open || {}; state.upsetSessions = payload.upset || {}; state.roster = payload.roster || []; if (payload.pending !== undefined) state.pending = payload.pending || {}; state.configTs = payload.configTs; changed = true;
+    state.meta = payload.meta; state.events = payload.events; state.trash = payload.trash || []; state.open = payload.open || {}; state.upsetSessions = payload.upset || {}; state.roster = payload.roster || []; if (payload.pending !== undefined) state.pending = payload.pending || {}; if (payload.voided !== undefined) state.voided = payload.voided || []; state.configTs = payload.configTs; changed = true;
   }
   if (changed){ invalidateCaches(); saveState(); render(); }
+  changedResults.forEach(function(mid){ var r = state.results[mid]; if (r && r.winner) noteResultHold(mid, r.ts); });
 }
 // ===== server sync (Cloudflare Workers + Durable Objects) =====
 // Optional replacement for the MQTT room sync, added for the
@@ -5528,13 +5606,27 @@ function srvSendOp(op){
   srvPersistQueue();
 }
 function srvStateDoc(){
-  return { meta: state.meta, events: state.events, results: state.results, live: state.live || {}, liveCourt: state.liveCourt || {}, liveTs: state.liveTs || 0, liveScore: state.liveScore || {}, tombstones: state.tombstones || {}, trash: state.trash || [], open: state.open || {}, upset: state.upsetSessions || {}, roster: state.roster || [], pending: state.pending || {}, configTs: state.configTs || 0 };
+  return { meta: state.meta, events: state.events, results: state.results, live: state.live || {}, liveCourt: state.liveCourt || {}, liveMeta: state.liveMeta || {}, liveTs: state.liveTs || 0, liveScore: state.liveScore || {}, tombstones: state.tombstones || {}, trash: state.trash || [], open: state.open || {}, upset: state.upsetSessions || {}, roster: state.roster || [], pending: state.pending || {}, voided: state.voided || [], configTs: state.configTs || 0 };
 }
-function srvResultOp(mid){
+function srvResultOp(mid, opts){
   if (!srvActive() || VIEWER) return;
   var rec = state.results[mid];
-  if (rec) srvSendOp({ kind:"result.set", mid:mid, rec: JSON.parse(JSON.stringify(rec)) });
-  else srvSendOp({ kind:"result.clear", mid:mid });
+  var op = rec ? { kind:"result.set", mid:mid, rec: JSON.parse(JSON.stringify(rec)) }
+               : { kind:"result.clear", mid:mid };
+  // Batch 13: the impact the desk confirmed rides along so the
+  // server can re-check it at apply time (stale_impact /
+  // impact_blocked). Ops without affects (old HTML, bulk rewrites
+  // via commitResultDiff) keep the previous behaviour.
+  if (opts && opts.affects) op.affects = opts.affects.map(function(a){
+    return { mid: a.mid, liveT: a.liveT || null, status: a.status, players: a.before ? a.before.slice() : null };
+  });
+  if (opts && opts.cancelLive && opts.cancelLive.length) op.cancelLive = opts.cancelLive.slice();
+  if (opts && opts.force) op.force = true;
+  // Batch 14: referee submissions identify themselves so the
+  // server can refuse them while another device holds the input
+  // lease. HQ entries carry no flag and always pass.
+  if (opts && opts.fromReferee){ op.referee = true; op.dev = devId(); }
+  srvSendOp(op);
 }
 // Audit P-1: several user actions (retire walkovers, block rebuilds,
 // participant/settings resets, block swaps, the league wizard,
@@ -5563,8 +5655,221 @@ function commitResultDiff(before){
 }
 function srvLiveOp(mid, kind){
   if (!srvActive() || VIEWER) return;
-  if (kind === "set") srvSendOp({ kind:"live.set", mid:mid, court: (state.liveCourt && state.liveCourt[mid]) || null, at: (state.live && state.live[mid]) || Date.now() });
+  if (kind === "set") srvSendOp({ kind:"live.set", mid:mid, court: (state.liveCourt && state.liveCourt[mid]) || null, at: (state.live && state.live[mid]) || Date.now(), dev: devId(), meta: (state.liveMeta && state.liveMeta[mid]) ? JSON.parse(JSON.stringify(state.liveMeta[mid])) : null });
   else srvSendOp({ kind:"live.clear", mid:mid });
+}
+// ===== live-start exclusivity (audit batch 12, fatal #1) =====
+// A court slot is 空き / 割当済み (auto-placed, referee not started:
+// liveMeta.began is null) / 試合中 (began set). The server decides
+// whether a placement may happen (live.start); MQTT/local mode
+// resolves duplicates deterministically for display via
+// effectiveLive and never writes on view.
+var _devIdCache = null, _opSeq = 0;
+function devId(){
+  if (_devIdCache) return _devIdCache;
+  try{
+    var d = localStorage.getItem("tmgr-dev-id");
+    if (!d){ d = randStr(8); localStorage.setItem("tmgr-dev-id", d); }
+    _devIdCache = d;
+  }catch(e){ _devIdCache = randStr(8); }
+  return _devIdCache;
+}
+function nextOpId(){ return devId() + "-" + (++_opSeq) + "-" + Date.now().toString(36); }
+function liveMetaOf(mid){
+  var m = state.liveMeta && state.liveMeta[mid];
+  if (!m) return null;
+  // A meta record whose t does not match the live timestamp is
+  // stale (legacy/manual live write) — treat the match as legacy.
+  if (m.t != null && state.live && state.live[mid] != null && m.t !== state.live[mid]) return null;
+  return m;
+}
+function liveBegan(mid){
+  var m = liveMetaOf(mid);
+  if (!m) return !!(state.live && state.live[mid]); // legacy record = already playing
+  return !!m.began;
+}
+function liveAssigned(mid){ return !!(state.live && state.live[mid]) && !liveBegan(mid); }
+function matchPids(mid){
+  if (typeof findMatchGlobal !== "function") return [];
+  var f = findMatchGlobal(mid); if (!f) return [];
+  var pl = matchPlayers(f.ev, f.m, null);
+  return [pl.p1, pl.p2].filter(function(x){ return x && x !== "BYE"; });
+}
+function pidName(pid){
+  var nm = "";
+  (state.events || []).forEach(function(ev){ (ev.participants || []).forEach(function(p){ if (p.id === pid) nm = p.name; }); });
+  return nm || "選手";
+}
+function liveRecords(){
+  return Object.keys(state.live || {}).map(function(mid){
+    var meta = liveMetaOf(mid) || {};
+    return { mid: mid, court: (state.liveCourt && state.liveCourt[mid]) || null,
+      t: state.live[mid] || 0, by: meta.by || "hq", dev: meta.dev || "",
+      began: meta.began !== undefined ? meta.began : (state.live[mid] || null),
+      pids: meta.pids || [] };
+  });
+}
+// Deterministic duplicate resolution (MQTT/local): rule A (same
+// match on several courts) then rule B (several matches on one
+// court). Priority: began first, earlier t, dev lexicographic,
+// smaller court. Losers come back as dup; when both sides began,
+// the pair is flagged needConfirm instead of being auto-resolved
+// silently. Pure: reads state.results only to drop finished mids,
+// writes nothing.
+function effectiveLive(records){
+  var recs = (records || liveRecords()).filter(function(r){
+    var res = state.results && state.results[r.mid];
+    return !(res && res.winner);
+  }).map(function(r){ return { mid:r.mid, court:r.court || null, t:r.t || 0, by:r.by || "hq", dev:r.dev || "", began:r.began || null, pids:r.pids || [] }; });
+  function cmp(a, b){
+    var ba = a.began ? 0 : 1, bb = b.began ? 0 : 1;
+    if (ba !== bb) return ba - bb;
+    if (a.t !== b.t) return a.t - b.t;
+    if (a.dev !== b.dev) return a.dev < b.dev ? -1 : 1;
+    return (a.court || 999) - (b.court || 999);
+  }
+  var dup = [];
+  function resolve(list, keyFn, rule){
+    var groups = {};
+    list.forEach(function(r){ var k = keyFn(r); if (k == null) return; (groups[k] = groups[k] || []).push(r); });
+    var losers = [];
+    Object.keys(groups).forEach(function(k){
+      var g = groups[k].slice().sort(cmp);
+      for (var i = 1; i < g.length; i++){
+        losers.push(g[i]);
+        dup.push({ rec: g[i], rule: rule, winner: g[0], needConfirm: !!(g[0].began && g[i].began) });
+      }
+    });
+    return list.filter(function(r){ return losers.indexOf(r) < 0; });
+  }
+  var eff = resolve(recs, function(r){ return r.mid; }, "A");
+  eff = resolve(eff, function(r){ return r.court; }, "B");
+  eff.sort(cmp);
+  var byMid = {};
+  eff.forEach(function(r){ byMid[r.mid] = r; });
+  return { list: eff, byMid: byMid, dup: dup, needConfirm: dup.filter(function(d){ return d.needConfirm; }) };
+}
+var _effCache = { key: "", val: null };
+function effLive(){
+  var key = Object.keys(state.live || {}).sort().map(function(mid){
+    var m = liveMetaOf(mid) || {};
+    var r = state.results && state.results[mid];
+    return mid + ":" + state.live[mid] + ":" + ((state.liveCourt && state.liveCourt[mid]) || "") + ":" + (m.began || "") + ":" + (r && r.winner ? "W" : "");
+  }).join("|");
+  if (_effCache.key === key && _effCache.val) return _effCache.val;
+  var v = effectiveLive();
+  _effCache = { key: key, val: v };
+  return v;
+}
+function effLiveRec(mid){ return effLive().byMid[mid] || null; }
+// began is set by exactly four actions: referee confirms the first
+// server, first rally point, referee saves the result, HQ presses
+// 試合開始にする. Opening/viewing a screen never calls this.
+function markBegan(mid){
+  if (!state.live || !state.live[mid]) return false;
+  var m = liveMetaOf(mid);
+  if (!m || m.began) return false;
+  m.began = Date.now();
+  touchLive();
+  srvLiveOp(mid, "set");
+  saveState(); publishState();
+  return true;
+}
+function hqBeginMatch(mid){
+  if (!canEdit()) return;
+  if (markBegan(mid)) showToastMsg("試合開始にしました");
+  render();
+}
+// Pending live.start placements, keyed by court: while the server
+// answer is outstanding that court alone is locked （入れています…).
+var _livePendingCourt = {};   // court -> {mid, opId, since}
+var _liveStartCtx = {};       // opId -> {mid, court, by, force, auto, tried, ops}
+function srvLiveStart(mid, court, pids, by, force, opts){
+  var opId = nextOpId();
+  var ctx = { mid: mid, court: court, by: by, force: !!force,
+    auto: !!(opts && opts.autoCtx), tried: (opts && opts.autoCtx && opts.autoCtx.tried) || [mid],
+    ops: (opts && opts.autoCtx && opts.autoCtx.ops) || { n: 0 } };
+  ctx.ops.n++;
+  _liveStartCtx[opId] = ctx;
+  _livePendingCourt[court] = { mid: mid, opId: opId, since: Date.now() };
+  srvSendOp({ kind:"live.start", opId: opId, mid: mid, court: court, pids: pids, by: by, dev: devId(), force: !!force });
+  return opId;
+}
+function livePendingFor(court){ return _livePendingCourt[court] || null; }
+// A result or a cancel settles the match locally; the pending
+// court lock must not outlive it (the ack may arrive later and
+// simply find nothing to clear).
+function clearLivePendingFor(mid){
+  Object.keys(_livePendingCourt).forEach(function(c){
+    if (_livePendingCourt[c].mid === mid) delete _livePendingCourt[c];
+  });
+  Object.keys(_liveStartCtx).forEach(function(opId){
+    if (_liveStartCtx[opId].mid === mid) delete _liveStartCtx[opId];
+  });
+}
+function applyLiveCurRecord(cur){
+  if (!cur || !cur.mid) return;
+  state.live = state.live || {}; state.liveCourt = state.liveCourt || {}; state.liveMeta = state.liveMeta || {};
+  state.live[cur.mid] = cur.t || Date.now();
+  if (cur.court) state.liveCourt[cur.mid] = cur.court; else delete state.liveCourt[cur.mid];
+  state.liveMeta[cur.mid] = { by: cur.by || "hq", dev: cur.dev || "", began: cur.began || null, pids: cur.pids || [], t: state.live[cur.mid] };
+}
+function rollbackLiveStart(ctx){
+  // Undo only our own optimistic placement, never a record another
+  // device has since written over it.
+  var m = state.liveMeta && state.liveMeta[ctx.mid];
+  if (m && m.dev === devId() && (state.liveCourt && state.liveCourt[ctx.mid]) === ctx.court){
+    if (state.live) delete state.live[ctx.mid];
+    if (state.liveCourt) delete state.liveCourt[ctx.mid];
+    if (state.liveMeta) delete state.liveMeta[ctx.mid];
+    if (state.liveScore) delete state.liveScore[ctx.mid];
+  }
+}
+function handleLiveStartAck(opId){
+  var ctx = _liveStartCtx[opId];
+  if (!ctx) return;
+  delete _liveStartCtx[opId];
+  var p = _livePendingCourt[ctx.court];
+  if (p && p.opId === opId) delete _livePendingCourt[ctx.court];
+  render();
+}
+function handleLiveRejected(msg){
+  var ctx = _liveStartCtx[msg.opId];
+  delete srv._pending[msg.opId];
+  if (ctx){
+    delete _liveStartCtx[msg.opId];
+    var p = _livePendingCourt[ctx.court];
+    if (p && p.opId === msg.opId) delete _livePendingCourt[ctx.court];
+    rollbackLiveStart(ctx);
+  }
+  if (msg.result && msg.mid){ state.results[msg.mid] = msg.result; if (state.tombstones) delete state.tombstones[msg.mid]; }
+  if (msg.cur) applyLiveCurRecord(msg.cur);
+  touchLive(); invalidateCaches(); saveState(); srvSaveCfg(); srvPersistQueue();
+  if (!ctx){ render(); return; }
+  if (msg.code === "player_busy" && ctx.auto){
+    // Try the next candidate for the same court (max 5 candidates,
+    // max 8 ops per auto-flow run).
+    if (ctx.tried.length < 5 && ctx.ops.n < 8 && autoFlowNextCandidate(ctx)) { render(); return; }
+    showToastMsg("コート" + ctx.court + "は選手が試合中のため、入れる試合がありませんでした");
+    render(); return;
+  }
+  if (msg.code === "player_busy" && !ctx.force){
+    var who = msg.who ? pidName(msg.who) : "選手";
+    var wc = msg.cur && msg.cur.court ? msg.cur.court : "?";
+    render();
+    if (confirm(who + "は コート" + wc + " で試合中です。それでもコート" + ctx.court + "に入れますか")){
+      startMatch(ctx.mid, ctx.court, { by: ctx.by, force: true });
+    }
+    return;
+  }
+  if (msg.code === "court_busy" || msg.code === "match_live_elsewhere"){
+    showToastMsg("コート" + ctx.court + "はたった今、別の端末で試合が入りました。最新の状態に更新しました");
+  } else if (msg.code === "match_done"){
+    showToastMsg("この試合はすでに終了しています。最新の状態に更新しました");
+  } else {
+    showToastMsg("コートに入れられませんでした。最新の状態に更新しました");
+  }
+  render();
 }
 // ===== rally-by-rally live score broadcast (batch 11) =====
 // While a referee counts a match in live mode, every rally updates
@@ -5577,7 +5882,7 @@ function liveScoreOf(mid){ return (state.liveScore && state.liveScore[mid]) || n
 function srvLiveScoreOp(mid){
   if (!srvActive() || VIEWER) return;
   var sc = state.liveScore && state.liveScore[mid];
-  srvSendOp({ kind:"live.set", mid:mid, court: (state.liveCourt && state.liveCourt[mid]) || null, at: (state.live && state.live[mid]) || Date.now(), score: sc ? JSON.parse(JSON.stringify(sc)) : null });
+  srvSendOp({ kind:"live.set", mid:mid, court: (state.liveCourt && state.liveCourt[mid]) || null, at: (state.live && state.live[mid]) || Date.now(), dev: devId(), meta: (state.liveMeta && state.liveMeta[mid]) ? JSON.parse(JSON.stringify(state.liveMeta[mid])) : null, score: sc ? JSON.parse(JSON.stringify(sc)) : null });
 }
 function liveScoreSet(mid, rec){
   if (VIEWER) return;
@@ -5595,11 +5900,599 @@ function liveScoreClear(mid){
   srvLiveScoreOp(mid);
   saveState(); publishState();
 }
+// ===== live-score input lease (batch 14, fatal #3) =====
+// One device at a time counts a match. The lease rides inside the
+// broadcast record: {v:2, lease:{dev,since,last,seq,sw,prev}} plus
+// dev/since/seq mirrors for the MQTT soft lease. Server mode: the
+// DO arbitrates claim/put/hb and last is server time. MQTT/local:
+// soft lease — simultaneous starts converge on the smaller
+// (since, dev), and liveness is judged only by when THIS device
+// last received a newer seq (never by the record's own ts, so a
+// skewed clock on the inputting device cannot fake liveness).
+// Opening a screen, scanning a QR or viewing the landing never
+// claims: claiming happens at first-server confirmation, the
+// first rally, or the explicit continue/takeover buttons.
+var LEASE_MS = 60000, LEASE_TAKEOVER_WAIT_MS = 20000;
+var _lease = {};      // mid -> {mode, seq, since, sw, prev, unacked, claimOpId, confirmAsk, demoted, recentWaitUntil}
+var _leaseSeen = {};  // mid -> {dev, seq, at} receiver-clock liveness
+var _oldVerWarn = {}; // mid -> 1 (legacy record seen on a leased match)
+var _srvClockOffset = 0;
+function leaseState(mid){
+  return _lease[mid] || (_lease[mid] = { mode: "none", seq: 0, since: 0, sw: 0, prev: null, unacked: {}, claimOpId: null, confirmAsk: false, demoted: null, recentWaitUntil: 0 });
+}
+function leaseMode(mid){ return (_lease[mid] && _lease[mid].mode) || "none"; }
+function leaseRec(mid){ var r = liveScoreOf(mid); return (r && r.lease && r.lease.dev) ? r : null; }
+function leaseMine(mid){ var r = leaseRec(mid); return !!(r && r.lease.dev === devId()); }
+function leaseNoteSeen(mid, rec){
+  if (!rec || !rec.lease || !rec.lease.dev) return;
+  var seen = _leaseSeen[mid];
+  // Only a strictly newer seq from the same device refreshes
+  // liveness; a stale whole-state republish must not revive a
+  // dead lease.
+  if (seen && seen.dev === rec.lease.dev && (rec.lease.seq || 0) <= seen.seq) return;
+  _leaseSeen[mid] = { dev: rec.lease.dev, seq: rec.lease.seq || 0, at: Date.now() };
+}
+function leaseAgeMs(mid, now){
+  now = now || Date.now();
+  var rec = leaseRec(mid); if (!rec) return Infinity;
+  var seen = _leaseSeen[mid];
+  if (seen && seen.dev === rec.lease.dev) return now - seen.at;
+  if (srvActive()) return (now + _srvClockOffset) - (rec.lease.last || 0);
+  return Infinity; // MQTT/local, nothing received yet: not known alive
+}
+function leaseStatus(mid, now){
+  var rec = liveScoreOf(mid);
+  if (!rec) return "none";
+  if (rec.winner) return "decided";
+  if (!rec.lease || !rec.lease.dev) return "none";
+  return leaseAgeMs(mid, now) <= LEASE_MS ? "inputting" : "stopped";
+}
+function leaseOtherAlive(mid, now){
+  var rec = leaseRec(mid);
+  return !!(rec && rec.lease.dev !== devId() && leaseAgeMs(mid, now) <= LEASE_MS);
+}
+function leaseUnackedCount(mid){
+  var L = _lease[mid];
+  return L ? Object.keys(L.unacked || {}).length : 0;
+}
+function leaseCurText(rec){
+  if (!rec) return "0-0";
+  var parts = (rec.games || []).map(function(g){ return g[0] + "-" + g[1]; });
+  if (rec.cur && (rec.cur[0] || rec.cur[1] || !parts.length)) parts.push(rec.cur[0] + "-" + rec.cur[1]);
+  return parts.join(", ") || "0-0";
+}
+function leaseRallyCount(rec){
+  if (!rec) return 0;
+  return (rec.log || []).reduce(function(n, x){ return n + (x ? x.length : 0); }, 0);
+}
+// Pure merge decision for the MQTT soft lease (order-independent).
+function leaseMergeTake(cur, inc){
+  if (!inc) return false;
+  if (!cur) return true;
+  var cl = cur.lease, il = inc.lease;
+  if (il && il.dev && cl && cl.dev){
+    if (il.dev === cl.dev) return (il.seq || 0) > (cl.seq || 0);
+    if (il.prev && il.prev === cl.dev && (il.since || 0) > (cl.since || 0)) return true;
+    if (cl.prev && cl.prev === il.dev && (cl.since || 0) > (il.since || 0)) return false;
+    if ((il.since || 0) !== (cl.since || 0)) return (il.since || 0) < (cl.since || 0);
+    return il.dev < cl.dev;
+  }
+  if (il && il.dev) return true;
+  if (cl && cl.dev) return false;
+  return (inc.ts || 0) > (cur.ts || 0);
+}
+function leaseStamp(mid, rec){
+  var L = leaseState(mid);
+  rec.v = 2;
+  rec.lease = { dev: devId(), since: L.since || Date.now(), last: Date.now(), seq: L.seq, sw: L.sw || 0, prev: L.prev || null };
+  rec.dev = rec.lease.dev; rec.since = rec.lease.since; rec.seq = L.seq;
+  rec.ts = Date.now();
+  return rec;
+}
+// Publish one owner record: optimistic local state + live.put in
+// server mode (unacked tracked for the demotion notice), whole
+// state in MQTT/local mode.
+function leasePublish(mid, rec){
+  var L = leaseState(mid);
+  L.seq = (L.seq || 0) + 1;
+  leaseStamp(mid, rec);
+  state.liveScore = state.liveScore || {};
+  state.liveScore[mid] = rec;
+  leaseNoteSeen(mid, rec);
+  touchLive();
+  if (srvActive() && !VIEWER){
+    var opId = nextOpId();
+    L.unacked[opId] = L.seq;
+    srvSendOp({ kind: "live.put", opId: opId, mid: mid, dev: devId(), seq: L.seq, rec: JSON.parse(JSON.stringify(rec)) });
+  }
+  saveState(); publishState();
+}
+function leaseDraftRec(mid){
+  if (typeof _refCur !== "undefined" && _refCur && _refCur.mid === mid &&
+      typeof _refDrafts !== "undefined" && _refDrafts[mid] && typeof liveRecFromDraft === "function"){
+    var ev = evById(_refCur.evId);
+    if (ev){
+      var m = allMatches(ev).find(function(x){ return x.id === mid; });
+      if (m) return liveRecFromDraft(_refDrafts[mid], refDec(ev, m));
+    }
+  }
+  var cur = liveScoreOf(mid);
+  if (cur) return JSON.parse(JSON.stringify(cur));
+  return { games: [], cur: [0, 0], serve: 1, firstServe: 1, log: [], winner: null };
+}
+// Take the input right. mode 'start' (no/stopped lease) or
+// 'takeover' (preempt a live lease after the confirm dialog).
+// opts.waitAck: input stays locked until the server acks (restore
+// / continue path). Otherwise ownership is optimistic and a
+// rejection demotes with the unacked count.
+function leaseClaim(mid, mode, opts){
+  opts = opts || {};
+  var L = leaseState(mid);
+  var prevRec = liveScoreOf(mid);
+  var prevLease = prevRec && prevRec.lease;
+  var switched = !!(prevLease && prevLease.dev && prevLease.dev !== devId());
+  L.mode = (opts.waitAck && srvActive()) ? "claiming" : "owner";
+  L.since = Date.now();
+  // Re-claiming my own lease continues the seq so receivers'
+  // liveness tracking stays monotonic.
+  L.seq = (prevLease && prevLease.dev === devId()) ? (prevLease.seq || 0) : 0;
+  L.sw = ((prevLease && prevLease.sw) || 0) + (switched ? 1 : 0);
+  L.prev = switched ? prevLease.dev : ((prevLease && prevLease.prev) || null);
+  L.confirmAsk = !!opts.confirmAsk;
+  L.quitClassic = false;
+  L.demoted = null;
+  L.recentWaitUntil = 0;
+  if (srvActive() && !VIEWER){
+    var opId = nextOpId();
+    L.claimOpId = opId;
+    srvSendOp({ kind: "live.claim", opId: opId, mid: mid, dev: devId(), mode: mode || "start", preempt: mode === "takeover" });
+    if (!opts.waitAck) leasePublish(mid, leaseDraftRec(mid));
+  } else {
+    leasePublish(mid, leaseDraftRec(mid));
+  }
+  leaseStartHeartbeat();
+  leaseWakeLock();
+  return L;
+}
+function leaseRelease(mid){
+  var L = leaseState(mid);
+  L.mode = "none"; L.confirmAsk = false; L.demoted = null; L.claimOpId = null;
+  leaseStopWake();
+}
+function leaseDemote(mid, latestRec, opts){
+  opts = opts || {};
+  var L = leaseState(mid);
+  L.mode = "demoted";
+  L.confirmAsk = false;
+  L.demoted = {
+    my: opts.myText != null ? opts.myText : leaseCurText(liveScoreOf(mid)),
+    latest: leaseCurText(latestRec),
+    unacked: opts.unacked != null ? opts.unacked : leaseUnackedCount(mid)
+  };
+  L.unacked = {};
+  leaseStopWake();
+  if (typeof _refCur !== "undefined" && _refCur && _refCur.mid === mid && typeof renderReferee === "function") renderReferee();
+}
+function leaseAdoptRecord(mid, rec){
+  if (!rec) return;
+  state.liveScore = state.liveScore || {};
+  state.liveScore[mid] = rec;
+  leaseNoteSeen(mid, rec);
+  saveState();
+}
+function handleLeaseAck(msg){
+  var mids = Object.keys(_lease);
+  for (var i = 0; i < mids.length; i++){
+    var mid = mids[i], L = _lease[mid];
+    if (L.claimOpId && L.claimOpId === msg.opId){
+      L.claimOpId = null;
+      if (msg.lease){ L.since = msg.lease.since || L.since; L.sw = msg.lease.sw != null ? msg.lease.sw : L.sw; }
+      if (L.mode === "claiming") L.mode = "owner";
+      // Adopt the server's record only when nothing newer was
+      // entered optimistically in the meantime.
+      if (msg.score && L.seq === 0 && !leaseUnackedCount(mid)) leaseAdoptRecord(mid, msg.score);
+      if (typeof _refCur !== "undefined" && _refCur && _refCur.mid === mid && typeof renderReferee === "function") renderReferee();
+      return true;
+    }
+    if (L.unacked && L.unacked[msg.opId] != null){ delete L.unacked[msg.opId]; return true; }
+  }
+  return false;
+}
+function handleLeaseRejected(msg){
+  var mid = msg.mid;
+  if (!mid) return false;
+  delete srv._pending[msg.opId];
+  if (srv._pendingMid[mid] === msg.opId){ delete srv._pendingMid[mid]; srvFlushMidQueue(mid); }
+  var L = leaseState(mid);
+  var wasClaim = L.claimOpId === msg.opId;
+  if (wasClaim) L.claimOpId = null;
+  var rerender = function(){
+    if (typeof _refCur !== "undefined" && _refCur && _refCur.mid === mid && typeof renderReferee === "function") renderReferee();
+    else render();
+  };
+  if (msg.code === "recent_takeover"){
+    L.mode = "none"; L.confirmAsk = false;
+    L.recentWaitUntil = Date.now() + (msg.retryAfterMs || 0);
+    leaseAdoptRecord(mid, msg.score);
+    var waitSec = Math.max(1, Math.ceil((msg.retryAfterMs || 0) / 1000));
+    showToastMsg("切り替えたばかりです。あと" + waitSec + "秒お待ちください");
+    rerender();
+    setTimeout(rerender, (msg.retryAfterMs || 0) + 150);
+    return true;
+  }
+  if (msg.code === "lease_held" && wasClaim){
+    L.mode = "none"; L.confirmAsk = false;
+    leaseAdoptRecord(mid, msg.score);
+    showToastMsg("この試合は別の端末で入力中です");
+    rerender();
+    return true;
+  }
+  if (msg.code === "lease_held"){
+    // Referee result submission refused: another device inputs.
+    leaseAdoptRecord(mid, msg.score);
+    alert("この試合は別の端末で入力中のため、ここからは結果を出せません。入力している端末から出すか、本部に伝えてください。");
+    rerender();
+    return true;
+  }
+  if (msg.code === "not_owner" || msg.code === "decided"){
+    var un = leaseUnackedCount(mid);
+    var myText = leaseCurText(liveScoreOf(mid));
+    leaseAdoptRecord(mid, msg.score);
+    if (L.mode === "owner" || L.mode === "claiming"){
+      leaseDemote(mid, msg.score, { unacked: un, myText: myText });
+    }
+    rerender();
+    return true;
+  }
+  return false;
+}
+// Heartbeat while the referee input screen is in front: 15s
+// live.hb in server mode; in MQTT mode a fresh seq republish so
+// receivers' liveness stays current.
+var _leaseHbTimer = 0, _wakeLock = null;
+function leaseStartHeartbeat(){
+  if (_leaseHbTimer || typeof setInterval !== "function") return;
+  _leaseHbTimer = setInterval(leaseHeartbeatTick, 15000);
+}
+function leaseHeartbeatTick(){
+  if (typeof document !== "undefined" && document.hidden) return;
+  if (typeof _refCur === "undefined" || !_refCur) return;
+  var mid = _refCur.mid, L = _lease[mid];
+  if (!L || L.mode !== "owner" || L.confirmAsk) return;
+  var ov = document.getElementById("refOverlay");
+  if (!ov || ov.style.display === "none") return;
+  if (srvActive() && !VIEWER){
+    srvSendOp({ kind: "live.hb", opId: nextOpId(), mid: mid, dev: devId(), seq: L.seq });
+  } else {
+    var rec = liveScoreOf(mid);
+    if (rec && rec.lease && rec.lease.dev === devId()) leasePublish(mid, JSON.parse(JSON.stringify(rec)));
+  }
+}
+function leaseWakeLock(){
+  try{
+    if (typeof navigator !== "undefined" && navigator.wakeLock && navigator.wakeLock.request){
+      navigator.wakeLock.request("screen").then(function(wl){ _wakeLock = wl; }).catch(function(){});
+    }
+  }catch(e){}
+}
+function leaseStopWake(){
+  try{ if (_wakeLock && _wakeLock.release) _wakeLock.release(); }catch(e){}
+  _wakeLock = null;
+}
+// ===== correction impact guard (audit batch 13, fatal #2) =====
+// Downstream pairings are derived from results on every render,
+// so the impact of a correction is the set of matches whose
+// decided slots change between the current results and the
+// corrected ones. A slot that was undecided and becomes decided
+// is normal progression (first entry), never an impact; a
+// decided slot changing player or falling back to undecided is.
+// Tier A: no impact, save as before. Tier B: impact only on
+// assigned/waiting matches — confirm, then save and return the
+// assigned ones to waiting in the same operation. Tier C: impact
+// on a playing / sign-off-pending / finished match — blocked on
+// the normal path; the exits are cancelling the downstream
+// match first, or a long-press force correction that parks the
+// downstream records in state.voided instead of deleting them.
+function cloneRec(x){ return x ? JSON.parse(JSON.stringify(x)) : null; }
+function isAutoRec(rec){ return !!(rec && (rec.auto === "retire" || rec.auto === "dq")); }
+function matchStatusOf(mid){
+  if (state.pending && state.pending[mid]) return "pending";
+  if (state.live && state.live[mid]) return liveBegan(mid) ? "playing" : "assigned";
+  var rec = state.results && state.results[mid];
+  if (rec) return isAutoRec(rec) ? "waiting" : "done";
+  return "waiting";
+}
+function statusRank(s){ return s === "done" ? 4 : s === "pending" ? 3 : s === "playing" ? 2 : s === "assigned" ? 1 : 0; }
+function derivedPlayersMap(){
+  var map = {};
+  (state.events || []).forEach(function(ev){
+    var all = allMatches(ev);
+    var byId = {}; all.forEach(function(m){ byId[m.id] = m; });
+    all.forEach(function(m){
+      if (m.kind === "league" || m.kind === "geko") map[m.id] = { evId: ev.id, p1: m.p1 || null, p2: m.p2 || null };
+      else map[m.id] = { evId: ev.id, p1: resolveSrc(m.src1, state.results, byId) || null, p2: resolveSrc(m.src2, state.results, byId) || null };
+    });
+  });
+  return map;
+}
+// Derived pairings as if mid's result were rec (null = cleared).
+// state.results is swapped only for the computation and always
+// restored, caches invalidated on both sides so the league
+// ranking -> bracket derivation cannot leak across the swap.
+function derivedMapWith(mid, rec){
+  var saved = state.results;
+  var copy = {}; Object.keys(saved || {}).forEach(function(k){ copy[k] = saved[k]; });
+  if (rec) copy[mid] = rec; else delete copy[mid];
+  try{ state.results = copy; invalidateCaches(); return derivedPlayersMap(); }
+  finally{ state.results = saved; invalidateCaches(); }
+}
+function impactOf(mid, newRec){
+  invalidateCaches(); // the before map must not use a stale cache
+  var before = derivedPlayersMap();
+  var after = derivedMapWith(mid, newRec);
+  var ids = {};
+  Object.keys(before).forEach(function(k){ ids[k] = 1; });
+  Object.keys(after).forEach(function(k){ ids[k] = 1; });
+  var list = [];
+  Object.keys(ids).forEach(function(id){
+    if (id === mid) return;
+    var b = before[id], a = after[id];
+    var bp = b ? [b.p1, b.p2] : [null, null];
+    var ap = a ? [a.p1, a.p2] : [null, null];
+    var changed = (bp[0] && bp[0] !== ap[0]) || (bp[1] && bp[1] !== ap[1]);
+    if (!changed) return;
+    list.push({ mid: id, evId: (a || b).evId, before: bp, after: ap,
+      status: matchStatusOf(id), liveT: (state.live && state.live[id]) || null,
+      court: (state.liveCourt && state.liveCourt[id]) || null });
+  });
+  // Expand through auto-walkover matches: their record is derived
+  // and reevalAutoWalkovers rewrites it after the save, so if the
+  // auto winner would change, matches fed by it must be checked
+  // as well (their slot still shows the old auto winner above).
+  var autoQueue = list.filter(function(a){ return isAutoRec(state.results[a.mid]); });
+  var seenAuto = {};
+  while (autoQueue.length){
+    var aa = autoQueue.shift();
+    if (seenAuto[aa.mid]) continue;
+    seenAuto[aa.mid] = 1;
+    var evA = evById(aa.evId); if (!evA) continue;
+    var pair = aa.after;
+    var hyp = null;
+    if (pair[0] && pair[1] && pair[0] !== "BYE" && pair[1] !== "BYE"){
+      var s1 = playerOutStatus(evA, pair[0]), s2 = playerOutStatus(evA, pair[1]);
+      if (s1 && !s2) hyp = { winner: pair[1], score: "", note: s1 === "dq" ? "dq" : "wo", auto: s1 };
+      else if (s2 && !s1) hyp = { winner: pair[0], score: "", note: s2 === "dq" ? "dq" : "wo", auto: s2 };
+    }
+    var curRec = state.results[aa.mid];
+    if ((hyp && hyp.winner) === (curRec && curRec.winner)) continue;
+    var map2 = derivedMapWith(aa.mid, hyp);
+    Object.keys(map2).forEach(function(k){
+      if (k === aa.mid || k === mid) return;
+      var bv = before[k], av = map2[k];
+      var b = bv ? [bv.p1, bv.p2] : [null, null];
+      var a2 = av ? [av.p1, av.p2] : [null, null];
+      var changed2 = (b[0] && b[0] !== a2[0]) || (b[1] && b[1] !== a2[1]);
+      if (!changed2) return;
+      if (list.some(function(x){ return x.mid === k; })) return;
+      var entry2 = { mid: k, evId: (av || bv).evId, before: b, after: a2,
+        status: matchStatusOf(k),
+        liveT: (state.live && state.live[k]) || null,
+        court: (state.liveCourt && state.liveCourt[k]) || null };
+      if (isAutoRec(state.results[k])){ entry2.auto = true; autoQueue.push(entry2); }
+      list.push(entry2);
+    });
+  }
+  list.forEach(function(a){ if (isAutoRec(state.results[a.mid])) a.auto = true; });
+  // Gekokujo pairings are stored, not derived: changing a winner
+  // in an earlier round changes the placement the later rounds
+  // were paired from, which the slot comparison cannot see.
+  var f0 = (typeof findMatchGlobal === "function") ? findMatchGlobal(mid) : null;
+  if (f0 && f0.m.kind === "geko"){
+    var prev = state.results && state.results[mid];
+    var prevWin = prev && prev.winner, newWin = newRec && newRec.winner;
+    if (prevWin !== newWin){
+      (f0.ev.gekoMatches || []).forEach(function(m){
+        if (m.round <= f0.m.round || m.id === mid) return;
+        if (list.some(function(x){ return x.mid === m.id; })) return;
+        list.push({ mid: m.id, evId: f0.ev.id, before: [m.p1, m.p2], after: [m.p1, m.p2], geko: true,
+          status: matchStatusOf(m.id), liveT: (state.live && state.live[m.id]) || null,
+          court: (state.liveCourt && state.liveCourt[m.id]) || m.court || null });
+      });
+    }
+  }
+  list.sort(function(x, y){ return (statusRank(y.status) - statusRank(x.status)) || (x.mid < y.mid ? -1 : 1); });
+  return list;
+}
+function impactTier(list){
+  if (!list || !list.length) return "A";
+  return list.some(function(a){ return a.status === "playing" || a.status === "pending" || a.status === "done"; }) ? "C" : "B";
+}
+function impactSignature(list){
+  return (list || []).map(function(a){ return a.mid + ":" + a.status + ":" + (a.liveT || ""); }).sort().join("|");
+}
+function clearMatchLocal(mid){
+  if (state.live) delete state.live[mid];
+  if (state.liveCourt) delete state.liveCourt[mid];
+  if (state.liveMeta) delete state.liveMeta[mid];
+  if (state.liveScore) delete state.liveScore[mid];
+  if (state.pending) delete state.pending[mid];
+  clearLivePendingFor(mid);
+}
+// Tier B: assigned downstream matches return to waiting with the
+// save. Force: every affected record is parked in state.voided
+// (never deleted) and the match returns to waiting.
+function applyImpactCleanup(mid, opts){
+  var affects = (opts && opts.affects) || [];
+  if (opts && opts.force){
+    state.voided = state.voided || [];
+    var touched = false;
+    affects.forEach(function(a){
+      if (isAutoRec(state.results && state.results[a.mid]) && !(state.pending && state.pending[a.mid]) &&
+          !(state.live && state.live[a.mid])) return; // derived record: reeval rewrites it
+      var has = (state.results && state.results[a.mid]) || (state.pending && state.pending[a.mid]) ||
+        (state.liveScore && state.liveScore[a.mid]) || (state.live && state.live[a.mid]);
+      if (has){
+        state.voided.push({ mid: a.mid, rec: cloneRec(state.results && state.results[a.mid]),
+          pending: cloneRec(state.pending && state.pending[a.mid]),
+          liveScore: cloneRec(state.liveScore && state.liveScore[a.mid]),
+          players: a.before ? a.before.slice() : null,
+          reason: "訂正による無効", byResult: mid, ts: Date.now(), dev: devId() });
+        touched = true;
+      }
+      if (state.results && state.results[a.mid]){
+        delete state.results[a.mid];
+        state.tombstones = state.tombstones || {}; state.tombstones[a.mid] = Date.now();
+      }
+      clearMatchLocal(a.mid);
+    });
+    // pending deletions and the voided list itself propagate on
+    // the config channel (wholesale), like a sign-off rejection.
+    if (touched) touchConfig();
+  } else if (opts && opts.cancelLive && opts.cancelLive.length){
+    opts.cancelLive.forEach(function(m2){ clearMatchLocal(m2); });
+  }
+}
+function voidedFor(mid){
+  var list = state.voided || [];
+  for (var i = list.length - 1; i >= 0; i--) if (list[i].mid === mid) return list[i];
+  return null;
+}
+// A parked record comes back only when the derived pairing is
+// exactly the pairing it was recorded under, and the match is
+// otherwise untouched (no result / pending / live record).
+function voidedRestoreCheck(v){
+  if (!v) return false;
+  var f = (typeof findMatchGlobal === "function") ? findMatchGlobal(v.mid) : null;
+  if (!f) return false;
+  if (state.results && state.results[v.mid]) return false;
+  if (state.pending && state.pending[v.mid]) return false;
+  if (state.live && state.live[v.mid]) return false;
+  var pl = matchPlayers(f.ev, f.m, null);
+  var want = v.players || [null, null];
+  return (pl.p1 || null) === (want[0] || null) && (pl.p2 || null) === (want[1] || null);
+}
+function restoreVoided(idx){
+  if (!canEdit()) return false;
+  var v = (state.voided || [])[idx];
+  if (!v) return false;
+  if (!voidedRestoreCheck(v)){ showToastMsg("対戦者が控えと一致しないため、戻せません"); render(); return false; }
+  function finish(){
+    var ix = (state.voided || []).indexOf(v);
+    if (ix >= 0) state.voided.splice(ix, 1);
+    if (v.pending){ state.pending = state.pending || {}; var p = cloneRec(v.pending); p.ts = Date.now(); state.pending[v.mid] = p; }
+    if (v.liveScore){ state.liveScore = state.liveScore || {}; var s = cloneRec(v.liveScore); s.ts = Date.now(); state.liveScore[v.mid] = s; }
+    touchConfig(); saveState(); publishState(); render();
+    showToastMsg("無効にした記録を戻しました");
+  }
+  if (v.rec){
+    var rec = cloneRec(v.rec);
+    if (impactTier(impactOf(v.mid, rec)) === "C"){ showToastMsg("下流の試合が進んでいるため、戻せません"); return false; }
+    return setResult(v.mid, rec, false, { onSaved: finish });
+  }
+  finish();
+  return true;
+}
+// ===== correction window (holdSec) =====
+// For holdSec seconds after a result is recorded, auto-flow does
+// not place the matches whose pairing that result decided, so a
+// mis-entry can be corrected while it is still tier A/B. Matches
+// that do not depend on the result flow as usual. Holds are
+// device-local; a remote result starts the same window here when
+// it arrives (its recorded time is the base, so replays of old
+// results never hold anything).
+var _holds = {};
+var _holdTimer = 0;
+function holdSecVal(){
+  var v = state.meta && state.meta.holdSec;
+  v = v == null ? 60 : +v;
+  if (isNaN(v)) v = 60;
+  return Math.max(0, Math.min(180, Math.round(v)));
+}
+function dependentsOf(mid){
+  if (!(state.results && state.results[mid])) return [];
+  invalidateCaches();
+  var before = derivedPlayersMap();
+  var after = derivedMapWith(mid, null);
+  var ids = {};
+  Object.keys(before).forEach(function(k){ ids[k] = 1; });
+  Object.keys(after).forEach(function(k){ ids[k] = 1; });
+  var list = [];
+  Object.keys(ids).forEach(function(id){
+    if (id === mid) return;
+    var b = before[id], a = after[id];
+    var bp = b ? [b.p1, b.p2] : [null, null];
+    var ap = a ? [a.p1, a.p2] : [null, null];
+    if (bp[0] !== ap[0] || bp[1] !== ap[1]) list.push(id);
+  });
+  return list;
+}
+function noteResultHold(mid, atTs){
+  var hs = holdSecVal(); if (!hs) return;
+  var base = atTs || Date.now();
+  if (Date.now() - base > hs * 1000) return;
+  var deps = dependentsOf(mid); if (!deps.length) return;
+  _holds[mid] = { until: base + hs * 1000, at: base, deps: deps };
+  scheduleHoldTimer();
+}
+function holdPrune(){
+  var now = Date.now();
+  Object.keys(_holds).forEach(function(k){ if (_holds[k].until <= now) delete _holds[k]; });
+}
+function holdFor(mid){
+  holdPrune();
+  var best = null;
+  Object.keys(_holds).forEach(function(k){
+    var h = _holds[k];
+    if (h.deps.indexOf(mid) >= 0){
+      var remain = Math.ceil((h.until - Date.now()) / 1000);
+      if (!best || remain > best.remainSec) best = { byMid: k, remainSec: remain, until: h.until };
+    }
+  });
+  return best;
+}
+function holdActive(){ holdPrune(); return Object.keys(_holds).length > 0; }
+function scheduleHoldTimer(){
+  if (_holdTimer) clearTimeout(_holdTimer);
+  holdPrune();
+  var next = null;
+  Object.keys(_holds).forEach(function(k){ if (!next || _holds[k].until < next) next = _holds[k].until; });
+  if (!next) return;
+  _holdTimer = setTimeout(function(){
+    _holdTimer = 0; holdPrune();
+    if (typeof maybeAutoFlow === "function") maybeAutoFlow();
+    if (typeof render === "function") render();
+    scheduleHoldTimer();
+  }, Math.max(50, next - Date.now() + 50));
+}
+function holdRelease(mid){
+  Object.keys(_holds).forEach(function(k){
+    _holds[k].deps = _holds[k].deps.filter(function(d){ return d !== mid; });
+    if (!_holds[k].deps.length) delete _holds[k];
+  });
+}
+function holdPlaceNow(mid, court){
+  holdRelease(mid);
+  if (typeof startMatch === "function") return startMatch(mid, court);
+  return false;
+}
+// Server refused a result op on impact grounds: the local save
+// was optimistic, so take the server state wholesale and reopen
+// the confirmation with the recomputed impact (tier C view).
+var _impactRetry = null;
+function handleImpactRejected(msg){
+  var op = srv._pending[msg.opId];
+  delete srv._pending[msg.opId];
+  if (op && op.mid && srv._pendingMid[op.mid] === msg.opId){ delete srv._pendingMid[op.mid]; srvFlushMidQueue(op.mid); }
+  _impactRetry = op ? { mid: op.mid, rec: op.kind === "result.set" ? (op.rec || null) : null } : null;
+  srvPersistQueue();
+  showToastMsg("状況が変わりました。最新の状態に更新します");
+  srvResync();
+}
 function srvConfigOp(){
   if (!srvActive() || VIEWER) return;
   if (srv.cfgTimer) clearTimeout(srv.cfgTimer);
   srv.cfgTimer = setTimeout(function(){
-    srvSendOp({ kind:"config.replace", config:{ meta: state.meta, events: state.events, trash: state.trash || [], open: state.open || {}, upset: state.upsetSessions || {}, roster: state.roster || [], pending: state.pending || {}, configTs: state.configTs || 0 } });
+    srvSendOp({ kind:"config.replace", config:{ meta: state.meta, events: state.events, trash: state.trash || [], open: state.open || {}, upset: state.upsetSessions || {}, roster: state.roster || [], pending: state.pending || {}, voided: state.voided || [], configTs: state.configTs || 0 } });
   }, 700);
 }
 function srvStateOp(){
@@ -5620,7 +6513,7 @@ function applyServerState(doc, entityRevs, rev){
   if (!doc) return;
   lastSyncAt = Date.now();
   state.meta = doc.meta || {}; state.events = doc.events || []; state.results = doc.results || {};
-  state.live = doc.live || {}; state.liveCourt = doc.liveCourt || {}; state.liveTs = doc.liveTs || 0;
+  state.live = doc.live || {}; state.liveCourt = doc.liveCourt || {}; state.liveMeta = doc.liveMeta !== undefined ? doc.liveMeta : (state.liveMeta || {}); state.liveTs = doc.liveTs || 0;
   state.liveScore = doc.liveScore !== undefined ? doc.liveScore : (state.liveScore || {});
   // P-5: spectator documents omit the internal fields entirely.
   // Absent means "not part of this document", never "empty": keep
@@ -5632,10 +6525,17 @@ function applyServerState(doc, entityRevs, rev){
   state.upsetSessions = doc.upset !== undefined ? doc.upset : (state.upsetSessions || {});
   state.roster = doc.roster !== undefined ? doc.roster : (state.roster || []);
   state.pending = doc.pending !== undefined ? doc.pending : (state.pending || {});
+  state.voided = doc.voided !== undefined ? doc.voided : (state.voided || []);
   state.configTs = doc.configTs || 0;
   if (entityRevs) srv.entityRevs = entityRevs;
   if (rev) srv.rev = rev;
   invalidateCaches(); saveState(); srvSaveCfg(); render();
+  if (_impactRetry && canEdit()){
+    var rt = _impactRetry; _impactRetry = null;
+    var impR = impactOf(rt.mid, rt.rec);
+    if (impactTier(impR) !== "A" && typeof showImpactDialog === "function") showImpactDialog(rt.mid, rt.rec, impR, {});
+    else showToastMsg("状況が変わりました。もう一度確認してください");
+  }
 }
 // Batch 9: set only while srvOnMessage applies a single remote
 // op, so applyServerOp can toast a match that finished on
@@ -5654,11 +6554,53 @@ function applyServerOp(op){
   if (!op) return;
   lastSyncAt = Date.now();
   var changed = true;
-  if (op.kind === "result.set"){ var wasLiveFin = _srvOpNotify && state.live && state.live[op.mid] && !(state.results[op.mid] && state.results[op.mid].winner); state.results[op.mid] = op.rec; if (state.tombstones) delete state.tombstones[op.mid]; if (state.live) delete state.live[op.mid]; if (state.liveCourt) delete state.liveCourt[op.mid]; if (state.liveScore) delete state.liveScore[op.mid]; if (op.entityRev) srv.entityRevs[op.mid] = op.entityRev; if (wasLiveFin) notifyRemoteFinish(op.mid); }
-  else if (op.kind === "result.clear"){ delete state.results[op.mid]; state.tombstones = state.tombstones || {}; state.tombstones[op.mid] = op.at || Date.now(); if (op.entityRev) srv.entityRevs[op.mid] = op.entityRev; }
-  else if (op.kind === "live.set"){ state.live = state.live || {}; state.live[op.mid] = op.at || Date.now(); state.liveCourt = state.liveCourt || {}; if (op.court) state.liveCourt[op.mid] = op.court; else delete state.liveCourt[op.mid]; state.liveTs = op.at || Date.now(); if (op.score !== undefined){ state.liveScore = state.liveScore || {}; if (op.score) state.liveScore[op.mid] = op.score; else delete state.liveScore[op.mid]; } }
-  else if (op.kind === "live.clear"){ if (state.live) delete state.live[op.mid]; if (state.liveCourt) delete state.liveCourt[op.mid]; if (state.liveScore) delete state.liveScore[op.mid]; }
-  else if (op.kind === "config.replace"){ if (!op.config){ srvResync(); return; } var c = op.config; state.meta = c.meta || {}; state.events = c.events || []; if (c.trash !== undefined) state.trash = c.trash; state.open = c.open || {}; if (c.upset !== undefined) state.upsetSessions = c.upset; if (c.roster) state.roster = c.roster; if (c.pending !== undefined) state.pending = c.pending; if (c.configTs) state.configTs = c.configTs; }
+  if (op.kind === "result.set" || op.kind === "result.clear"){
+    var wasLiveFin = op.kind === "result.set" && _srvOpNotify && state.live && state.live[op.mid] && !(state.results[op.mid] && state.results[op.mid].winner);
+    if (op.kind === "result.set"){ state.results[op.mid] = op.rec; if (state.tombstones) delete state.tombstones[op.mid]; }
+    else { delete state.results[op.mid]; state.tombstones = state.tombstones || {}; state.tombstones[op.mid] = op.at || Date.now(); }
+    if (state.live) delete state.live[op.mid]; if (state.liveCourt) delete state.liveCourt[op.mid]; if (state.liveMeta) delete state.liveMeta[op.mid]; if (state.liveScore) delete state.liveScore[op.mid];
+    if (op.kind === "result.set" && state.pending) delete state.pending[op.mid];
+    // Batch 13: tier B returns assigned downstream matches to
+    // waiting in the same op; a force correction parks the
+    // downstream records in voided on every device at once.
+    if (op.cancelLive) op.cancelLive.forEach(function(m2){ clearMatchLocal(m2); });
+    if (op.voidedAdded && op.voidedAdded.length){
+      state.voided = state.voided || [];
+      op.voidedAdded.forEach(function(v){
+        if (!state.voided.some(function(x){ return x.mid === v.mid && x.ts === v.ts && x.byResult === v.byResult; })) state.voided.push(v);
+        if (state.results[v.mid]){ delete state.results[v.mid]; state.tombstones = state.tombstones || {}; state.tombstones[v.mid] = op.at || Date.now(); }
+        clearMatchLocal(v.mid);
+      });
+    }
+    if (op.voidedEntityRevs) Object.keys(op.voidedEntityRevs).forEach(function(m2){ srv.entityRevs[m2] = op.voidedEntityRevs[m2]; });
+    if (op.entityRev) srv.entityRevs[op.mid] = op.entityRev;
+    if (wasLiveFin) notifyRemoteFinish(op.mid);
+    if (op.kind === "result.set" && op.rec && op.rec.winner) noteResultHold(op.mid, op.at);
+  }
+  else if (op.kind === "live.set"){ state.live = state.live || {}; state.live[op.mid] = op.at || Date.now(); state.liveCourt = state.liveCourt || {}; if (op.court) state.liveCourt[op.mid] = op.court; else delete state.liveCourt[op.mid]; state.liveTs = op.at || Date.now(); if (op.meta !== undefined){ state.liveMeta = state.liveMeta || {}; if (op.meta) state.liveMeta[op.mid] = op.meta; else delete state.liveMeta[op.mid]; } if (op.score !== undefined){ state.liveScore = state.liveScore || {}; if (op.score){ state.liveScore[op.mid] = op.score; leaseNoteSeen(op.mid, op.score); } else delete state.liveScore[op.mid]; } }
+  else if (op.kind === "live.start"){ state.live = state.live || {}; state.live[op.mid] = op.at || Date.now(); state.liveCourt = state.liveCourt || {}; if (op.court) state.liveCourt[op.mid] = op.court; else delete state.liveCourt[op.mid]; state.liveTs = op.at || Date.now(); if (op.meta !== undefined){ state.liveMeta = state.liveMeta || {}; if (op.meta) state.liveMeta[op.mid] = op.meta; else delete state.liveMeta[op.mid]; } }
+  else if (op.kind === "live.clear"){ if (state.live) delete state.live[op.mid]; if (state.liveCourt) delete state.liveCourt[op.mid]; if (state.liveMeta) delete state.liveMeta[op.mid]; if (state.liveScore) delete state.liveScore[op.mid]; }
+  else if (op.kind === "live.claim" || op.kind === "live.put"){
+    // Batch 14: another device claimed / counted. Adopt the record;
+    // if I thought I was the owner, I was taken over — demote
+    // without rolling my numbers back.
+    var curL2 = state.liveScore && state.liveScore[op.mid];
+    var wasOwner2 = leaseMode(op.mid) === "owner" && curL2 && curL2.lease && curL2.lease.dev === devId();
+    var myText2 = wasOwner2 ? leaseCurText(curL2) : null;
+    if (op.score){ state.liveScore = state.liveScore || {}; state.liveScore[op.mid] = op.score; leaseNoteSeen(op.mid, op.score); }
+    state.liveTs = op.at || Date.now();
+    if (wasOwner2 && op.dev !== devId()){
+      leaseDemote(op.mid, op.score, { unacked: leaseUnackedCount(op.mid), myText: myText2 });
+    }
+  }
+  else if (op.kind === "live.hb"){
+    var hbRec = state.liveScore && state.liveScore[op.mid];
+    if (hbRec && hbRec.lease && hbRec.lease.dev === op.dev){
+      hbRec.lease.last = (op.lease && op.lease.last) || op.at || Date.now();
+      _leaseSeen[op.mid] = { dev: op.dev, seq: hbRec.lease.seq || 0, at: Date.now() };
+    }
+  }
+  else if (op.kind === "config.replace"){ if (!op.config){ srvResync(); return; } var c = op.config; state.meta = c.meta || {}; state.events = c.events || []; if (c.trash !== undefined) state.trash = c.trash; state.open = c.open || {}; if (c.upset !== undefined) state.upsetSessions = c.upset; if (c.roster) state.roster = c.roster; if (c.pending !== undefined) state.pending = c.pending; if (c.voided !== undefined) state.voided = c.voided; if (c.configTs) state.configTs = c.configTs; }
   else if (op.kind === "state.replace"){ if (!op.state){ srvResync(); return; } applyServerState(op.state, null, 0); return; }
   else changed = false;
   if (changed){ invalidateCaches(); saveState(); srvSaveCfg(); render(); }
@@ -5669,11 +6611,18 @@ function srvOnMessage(msg){
   else if (msg.type === "ops"){ (msg.ops || []).forEach(function(e){ applyServerOp(e.op); }); srv.rev = msg.rev; srv._synced = true; srvFlushQueue(); srvSaveCfg(); }
   else if (msg.type === "op"){ srv.rev = msg.rev; _srvOpNotify = true; applyServerOp(msg.op); _srvOpNotify = false; srvSaveCfg(); }
   else if (msg.type === "synced"){ srv.rev = msg.rev; srv._synced = true; srvFlushQueue(); }
-  else if (msg.type === "pong"){ srv._lastPongAt = Date.now(); }
+  else if (msg.type === "pong"){ srv._lastPongAt = Date.now(); if (msg.at) _srvClockOffset = msg.at - Date.now(); }
   else if (msg.type === "ack"){
     var p = srv._pending[msg.opId];
     if (p){ delete srv._pending[msg.opId]; if ((p.kind === "result.set" || p.kind === "result.clear") && msg.entityRev) srv.entityRevs[p.mid] = msg.entityRev; if (p.mid && srv._pendingMid[p.mid] === msg.opId){ delete srv._pendingMid[p.mid]; srvFlushMidQueue(p.mid); } }
     srv.rev = msg.rev; srvSaveCfg(); srvPersistQueue();
+    handleLiveStartAck(msg.opId);
+    handleLeaseAck(msg);
+  }
+  else if (msg.type === "rejected"){
+    if (msg.code === "stale_impact" || msg.code === "impact_blocked") handleImpactRejected(msg);
+    else if (msg.code === "lease_held" || msg.code === "recent_takeover" || msg.code === "not_owner" || msg.code === "decided") handleLeaseRejected(msg);
+    else handleLiveRejected(msg);
   }
   else if (msg.type === "conflict"){
     var cp = srv._pending[msg.opId];
@@ -5701,6 +6650,7 @@ function srvOnMessage(msg){
   else if (msg.type === "denied"){
     var dp = srv._pending[msg.opId];
     delete srv._pending[msg.opId];
+    if (_liveStartCtx[msg.opId]){ var dctx = _liveStartCtx[msg.opId]; delete _liveStartCtx[msg.opId]; var dpd = _livePendingCourt[dctx.court]; if (dpd && dpd.opId === msg.opId) delete _livePendingCourt[dctx.court]; rollbackLiveStart(dctx); saveState(); render(); }
     if (dp && dp.mid && srv._pendingMid[dp.mid] === msg.opId){ delete srv._pendingMid[dp.mid]; srvFlushMidQueue(dp.mid); }
     if (Date.now() - srv._deniedAt > 30000){ srv._deniedAt = Date.now(); srvToast(msg.reason === "admin only" ? "その操作は責任者のみ可能です（サーバーへは送信されませんでした）" : "サーバーへ送信できませんでした"); }
     srvPersistQueue();
@@ -5977,8 +6927,8 @@ function teamCard(ev, m, showMeta){
   if (showMeta !== false){
     meta = '<div class="meta">' + kind + '<span>' + esc(m.id.split("-").slice(-2).join("-")) + '</span>' +
       (ref ? '<span class="chip gray">審判: ' + esc(playerName(ev, ref)) + '</span>' : "") +
-      (!r.winner && state.live && state.live[m.id] ? '<span class="chip" style="background:rgba(221,136,0,.1);color:#a86400;border-color:#dd8800">● 試合中</span>' + (VIEWER ? "" : '<button class="linkbtn" onclick="cancelMatch(\'' + m.id + '\')">開始取消</button>') : "") +
-      (!VIEWER && !r.winner && !(state.live && state.live[m.id]) && pl.p1 && pl.p2 && pl.p1 !== "BYE" && pl.p2 !== "BYE" ? '<button class="linkbtn" onclick="pickCourtAndStart(\'' + m.id + '\')">▶ 開始</button>' : "") +
+      (!r.winner && effLiveRec(m.id) ? '<span class="chip" style="background:rgba(221,136,0,.1);color:#a86400;border-color:#dd8800">● ' + (liveAssigned(m.id) ? (VIEWER ? "まもなく開始" : "審判待ち") : "試合中") + '</span>' + (VIEWER ? "" : '<button class="linkbtn" onclick="cancelMatch(\'' + m.id + '\')">開始取消</button>') : "") +
+      (!VIEWER && !r.winner && !effLiveRec(m.id) && !(state.live && state.live[m.id]) && pl.p1 && pl.p2 && pl.p1 !== "BYE" && pl.p2 !== "BYE" ? '<button class="linkbtn" onclick="pickCourtAndStart(\'' + m.id + '\')">▶ 開始</button>' : "") +
       (!VIEWER && r.winner ? '<button class="linkbtn" onclick="clearResult(\'' + m.id + '\')">取り消し</button>' : "") +
       (VIEWER ? "" : '<button class="linkbtn" onclick="openScoreModal(\'' + ev.id + "','" + m.id + '\')">オーダー/スコア</button>') + '</div>';
   }
@@ -6031,8 +6981,8 @@ function matchCard(ev, m, showMeta){
       (r && r.point ? '<span class="chip gray">' + esc(decodePoint(r.point).label) + '</span>' : "") +
       (r && r.ts ? '<span>' + new Date(r.ts).toTimeString().slice(0,5) + ' 入力</span>' : "") +
       (!VIEWER && winner ? '<button class="linkbtn" onclick="clearResult(\'' + m.id + '\')">取り消し</button>' : "") +
-      (!winner && state.live && state.live[m.id] ? '<span class="chip" style="background:rgba(221,136,0,.1);color:#a86400;border-color:#dd8800">● 試合中' + liveChipScore(m.id) + ' ' + Math.max(0, Math.round((Date.now() - state.live[m.id]) / 60000)) + '分</span>' + (VIEWER ? "" : '<button class="linkbtn" onclick="cancelMatch(\'' + m.id + '\')">開始取消</button>') : "") +
-      (!VIEWER && !winner && !(state.live && state.live[m.id]) && pl.p1 && pl.p2 && pl.p1 !== "BYE" && pl.p2 !== "BYE" ? '<button class="linkbtn" onclick="pickCourtAndStart(\'' + m.id + '\')">▶ 開始</button>' : "") +
+      (!winner && effLiveRec(m.id) ? '<span class="chip" style="background:rgba(221,136,0,.1);color:#a86400;border-color:#dd8800">● ' + (liveAssigned(m.id) ? (VIEWER ? "まもなく開始" : "審判待ち") : "試合中") + liveChipScore(m.id) + ' ' + Math.max(0, Math.round((Date.now() - state.live[m.id]) / 60000)) + '分</span>' + (VIEWER ? "" : '<button class="linkbtn" onclick="cancelMatch(\'' + m.id + '\')">開始取消</button>') : "") +
+      (!VIEWER && !winner && !effLiveRec(m.id) && !(state.live && state.live[m.id]) && pl.p1 && pl.p2 && pl.p1 !== "BYE" && pl.p2 !== "BYE" ? '<button class="linkbtn" onclick="pickCourtAndStart(\'' + m.id + '\')">▶ 開始</button>' : "") +
       (!VIEWER && pl.p1 && pl.p2 && pl.p1 !== "BYE" && pl.p2 !== "BYE" ? '<button class="linkbtn" onclick="printOneSheet(\'' + m.id + '\')">審判用紙</button>' : "") +
       (!VIEWER && winner ? '<button class="linkbtn" onclick="printOfficialSheet(\'' + m.id + '\')">スコアシート</button>' : "") +
       (VIEWER ? "" : '<button class="linkbtn" onclick="openScoreModal(\'' + ev.id + "','" + m.id + '\')">' + (winner || (r && r.score) ? "スコア修正" : "スコア入力") + '</button>') + '</div>';
@@ -6135,15 +7085,58 @@ function tapPlayer(evId, mid, pid){
   // The result is recorded when the score is entered and saved.
   _pendingWinner[mid] = pid; openScoreModal(evId, mid);
 }
-function startMatch(mid, court){
-  if (VIEWER) return;
-  if (srvIsViewer()){ showSrvViewerBar(true); showToastMsg("観戦者として接続中のため、試合を開始できません"); return; }
-  state.live = state.live || {}; state.live[mid] = Date.now();
+// opts: {by:"hq"|"auto", force, quiet, autoCtx}. Manual (hq)
+// placement began immediately, as before; auto placement only
+// assigns the court （割当済み） until the referee/HQ begins it.
+// Court/match duplication cannot be forced; a busy player can be
+// forced only after the HQ confirm dialog.
+function startMatch(mid, court, opts){
+  opts = opts || {};
+  if (VIEWER) return false;
+  if (srvIsViewer()){ showSrvViewerBar(true); showToastMsg("観戦者として接続中のため、試合を開始できません"); return false; }
+  var by = opts.by === "auto" ? "auto" : "hq";
+  var eff = effLive();
+  var cur = eff.byMid[mid];
+  if (cur){
+    if (!opts.quiet) showToastMsg("この試合はすでに" + (cur.court ? "コート" + cur.court : "別のコート") + "に入っています");
+    return false;
+  }
+  if (court && _livePendingCourt[court] && _livePendingCourt[court].mid !== mid){
+    if (!opts.quiet) showToastMsg("コート" + court + "に入れています…少し待ってください");
+    return false;
+  }
+  if (court){
+    var occ = null;
+    eff.list.forEach(function(r){ if (r.court === court) occ = r; });
+    if (occ){
+      if (!opts.quiet) showToastMsg("コート" + court + "はたった今、別の端末で試合が入りました。最新の状態に更新しました");
+      render();
+      return false;
+    }
+  }
+  var pids = matchPids(mid);
+  var busyRec = null, busyPid = null;
+  eff.list.forEach(function(r){
+    var rp = (r.pids && r.pids.length) ? r.pids : matchPids(r.mid);
+    rp.forEach(function(pid){ if (pids.indexOf(pid) >= 0){ busyRec = r; busyPid = pid; } });
+  });
+  var force = !!opts.force;
+  if (busyRec && by === "auto" && !force && !srvActive()) return false; // local auto: skip, as before
+  if (busyRec && by === "hq" && !force){
+    if (!confirm(pidName(busyPid) + "は コート" + (busyRec.court || "?") + " で試合中です。それでもコート" + (court || "?") + "に入れますか")) return false;
+    force = true;
+  }
+  var now = Date.now();
+  state.live = state.live || {}; state.live[mid] = now;
   state.liveCourt = state.liveCourt || {};
   if (court) state.liveCourt[mid] = court; else delete state.liveCourt[mid];
+  state.liveMeta = state.liveMeta || {};
+  state.liveMeta[mid] = { by: by, dev: devId(), began: by === "hq" ? now : null, pids: pids, t: now };
   touchLive();
-  srvLiveOp(mid, "set");
+  if (srvActive() && court) srvLiveStart(mid, court, pids, by, force, opts);
+  else srvLiveOp(mid, "set");
   sync.lastEdit = Date.now(); saveState(); publishState(); render();
+  return true;
 }
 // The court a live match is actually played on: an explicit choice made
 // at start time wins over the timetable's scheduled court.
@@ -6155,10 +7148,15 @@ function liveCourt(mid){
 function cancelMatch(mid){
   if (VIEWER) return;
   if (srvIsViewer()){ showSrvViewerBar(true); showToastMsg("観戦者として接続中のため、取り消しできません"); return; }
-  if (!confirm("この試合の開始を取り消しますか？\n（コートが空き、開始前の状態に戻ります）")) return;
+  var _began = liveBegan(mid);
+  if (!confirm(_began
+    ? "この試合の開始を取り消しますか？\n（試合中の点数は消え、コートが空きます）"
+    : "コートへの割当を取り消しますか？\n（まだ始まっていないので、点数はありません）")) return;
   if (state.live) delete state.live[mid];
   if (state.liveCourt) delete state.liveCourt[mid];
+  if (state.liveMeta) delete state.liveMeta[mid];
   if (state.liveScore) delete state.liveScore[mid];
+  clearLivePendingFor(mid);
   touchLive();
   srvLiveOp(mid, "clear");
   sync.lastEdit = Date.now(); saveState(); publishState(); render();
@@ -6173,10 +7171,9 @@ function pickCourtAndStart(mid){
   var courts = Math.max(1, state.meta.courts || 4);
   var schedCourt = (schedMap()[mid] || {}).court || null;
   var occ = {};
-  Object.keys(state.live || {}).forEach(function(x){
-    if (x === mid) return;
-    var r = state.results[x]; if (r && r.winner) return;
-    var c = liveCourt(x); if (c) occ[c] = x;
+  effLive().list.forEach(function(r){
+    if (r.mid === mid) return;
+    if (r.court) occ[r.court] = r.mid;
   });
   var pl = matchPlayers(ev, m, null);
   var ov = document.getElementById("modalOverlay");
@@ -6196,7 +7193,14 @@ function pickCourtAndStart(mid){
   ov.onclick = function(e){ if (e.target === ov) closeScoreModal(); };
 }
 function startMatchCourt(mid, court){ closeScoreModal(); startMatch(mid, court); }
-function clearResult(mid){ setResult(mid, null); }
+function clearResult(mid){
+  var wasModal = _modalMid === mid;
+  var f = findMatchGlobal(mid);
+  setResult(mid, null, false, {
+    onSaved: function(){ if (wasModal) closeScoreModal(); },
+    onCancel: function(){ if (wasModal && f) openScoreModal(f.ev.id, mid); }
+  });
+}
 function toggleScore(mid){ var f = findMatchGlobal(mid); if (f) openScoreModal(f.ev.id, mid); }
 function findMatchGlobal(mid){
   for (var i = 0; i < state.events.length; i++){
@@ -6235,7 +7239,7 @@ function closeScoreModal(){
   // cancelled (otherwise a later edit re-applies the wrong winner).
   if (_modalMid) delete _pendingWinner[_modalMid];
   var ov = document.getElementById("modalOverlay");
-  if (ov){ ov.style.display = "none"; ov.innerHTML = ""; }
+  if (ov){ ov.style.display = "none"; ov.innerHTML = ""; ov.style.zIndex = ""; }
   _modalMid = null;
 }
 if (document.addEventListener) document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeScoreModal(); });
@@ -6283,7 +7287,7 @@ function scoreModalHTML(ev, m, all){
       '<option value="dq"' + (r.note === "dq" ? " selected" : "") + '>失格</option></select></div>' +
     '<div><label class="f">この試合のポイント（任意）</label><input type="text" id="pt-' + m.id + '" placeholder="例 15315" value="' + esc(r.point || "") + '"></div></div>' +
     '<div class="mini" style="margin-top:8px">ポイント設定: ' + esc(decodePoint(phasePointCode(ev, m) || ev.pointCode || state.meta.pointDefault || "21330").label) + '。上の候補をタップするとスコアに追加されます。</div>' +
-    (r.winner ? '<div style="margin-top:10px"><button class="linkbtn" style="color:var(--bad)" onclick="clearResult(\'' + m.id + '\');closeScoreModal()">この試合の結果を取り消す</button></div>' : "") +
+    (r.winner ? '<div style="margin-top:10px"><button class="linkbtn" style="color:var(--bad)" onclick="clearResult(\'' + m.id + '\')">この試合の結果を取り消す</button></div>' : "") +
     '</div>' +
     '<div class="mfoot"><button class="btn ghost" onclick="closeScoreModal()">キャンセル</button>' +
     '<button class="btn ghost" onclick="openReferee(\'' + ev.id + "','" + m.id + '\')">審判モード</button>' +
@@ -6347,9 +7351,12 @@ function saveScore(evId, mid){
   var rec = {winner: cur.winner || null, score: v};
   if (note) rec.note = note;
   if (point) rec.point = point;
-  delete _pendingWinner[mid];
-  closeScoreModal();
-  setResult(mid, rec);
+  // The impact guard may replace this modal with a confirmation;
+  // cancelling it reopens the score modal with the pick intact.
+  setResult(mid, rec, false, {
+    onSaved: function(){ delete _pendingWinner[mid]; closeScoreModal(); },
+    onCancel: function(){ openScoreModal(evId, mid); }
+  });
 }
 // --- undo toast (mis-tap recovery) ---
 var _toastTimer = null;
@@ -6575,42 +7582,125 @@ function refMinus(st, side){
 function refPublishLive(){
   if (!_refCur) return;
   var st = _refDrafts[_refCur.mid]; if (!st || !st.live) return;
+  // Batch 14: only the lease owner publishes. Watch / demoted /
+  // claiming devices keep their draft local and write nothing.
+  if (leaseMode(_refCur.mid) !== "owner") return;
   if (!(state.live && state.live[_refCur.mid])) return;
   var ev = evById(_refCur.evId); if (!ev) return;
   var all = allMatches(ev);
   var m = all.find(function(x){ return x.id === _refCur.mid; }); if (!m) return;
-  liveScoreSet(_refCur.mid, liveRecFromDraft(st, refDec(ev, m)));
+  leasePublish(_refCur.mid, liveRecFromDraft(st, refDec(ev, m)));
+}
+// Batch 14: may this device start claiming right now (fresh start,
+// not a restore/continue)? Blocked while another device inputs or
+// a stopped record waits for the explicit continue button.
+function refLeaseClaimable(mid){
+  if (leaseMode(mid) !== "none") return false;
+  if (leaseOtherAlive(mid)) return false;
+  var rec = leaseRec(mid);
+  if (rec) return false; // stopped or my own earlier lease: continue path
+  return true;
+}
+function refLeaseWatch(){
+  if (!_refCur) return;
+  var st = _refDrafts[_refCur.mid]; if (!st) return;
+  st.live = true; refSaveDrafts();
+  leaseState(_refCur.mid).mode = "watch";
+  leaseState(_refCur.mid).quitClassic = false;
+  renderReferee();
+}
+function refLeaseTakeover(){
+  if (!_refCur) return;
+  var mid = _refCur.mid;
+  var rec = liveScoreOf(mid);
+  var msg = "入力する端末を切り替えますか？\n今入力している端末は閲覧のみになります。点数は " + leaseCurText(rec) + " から続けます。";
+  if (!confirm(msg)) return;
+  var st = _refDrafts[mid]; if (!st) return;
+  st.live = true;
+  if (rec) _refDrafts[mid] = Object.assign(draftFromLiveRec(rec), { live: true, initChosen: true });
+  refSaveDrafts();
+  leaseClaim(mid, "takeover");
+  renderReferee();
+}
+function refLeaseContinue(){
+  if (!_refCur) return;
+  var mid = _refCur.mid;
+  var rec = liveScoreOf(mid);
+  var st = _refDrafts[mid]; if (!st) return;
+  st.live = true;
+  if (rec) _refDrafts[mid] = Object.assign(draftFromLiveRec(rec), { live: true, initChosen: true });
+  refSaveDrafts();
+  // Restore/continue: input stays locked until the claim is acked
+  // (server mode) and the score/serve confirm is accepted.
+  leaseClaim(mid, "start", { waitAck: true, confirmAsk: true });
+  renderReferee();
+}
+function refLeaseConfirmContinue(){
+  if (!_refCur) return;
+  var mid = _refCur.mid;
+  leaseState(mid).confirmAsk = false;
+  refPublishLive();
+  renderReferee();
+}
+function refLeaseQuit(){
+  if (!_refCur) return;
+  var st = _refDrafts[_refCur.mid]; if (!st) return;
+  st.live = false; refSaveDrafts();
+  leaseRelease(_refCur.mid);
+  leaseState(_refCur.mid).quitClassic = true;
+  renderReferee();
 }
 function refLiveStart(){
   if (!_refCur) return;
   var st = _refDrafts[_refCur.mid]; if (!st) return;
-  st.live = true; refSaveDrafts(); refPublishLive(); renderReferee();
-  showToastMsg("ライブ配信を開始しました（観戦ページに点数が出ます）");
+  st.live = true; refSaveDrafts();
+  // Batch 14: pressing the entry button alone claims nothing.
+  // The claim happens at first-server confirmation / first rally,
+  // or immediately when counting already began on this device.
+  if (refLeaseClaimable(_refCur.mid) && (refTotal(st) > 0 || st.initChosen)){
+    leaseClaim(_refCur.mid, "start");
+    refPublishLive();
+    showToastMsg("ライブ配信を開始しました（観戦ページに点数が出ます）");
+  }
+  renderReferee();
 }
 function refLiveStop(){
   if (!_refCur) return;
   var st = _refDrafts[_refCur.mid]; if (!st) return;
-  st.live = false; refSaveDrafts(); renderReferee();
+  st.live = false; refSaveDrafts();
+  leaseRelease(_refCur.mid);
+  renderReferee();
   showToastMsg("ライブ配信を止めました（最後の点数は残ります）");
 }
 function refLiveClearData(){
   if (!_refCur) return;
+  // Batch 14: another device's live input cannot be erased here.
+  if (leaseOtherAlive(_refCur.mid)){
+    alert("この試合は別の端末で入力中のため、配信データを取り消せません。");
+    return;
+  }
   if (!confirm("配信した点数を取り消しますか？\n（この端末の数え直しは残ります）")) return;
   var mid = _refCur.mid;
   var st = _refDrafts[mid]; if (st){ st.live = false; refSaveDrafts(); }
+  leaseRelease(mid);
   liveScoreClear(mid);
   renderReferee();
 }
 function refSetInit(side){
   if (!_refCur) return;
   var st = _refDrafts[_refCur.mid]; if (!st || refTotal(st) > 0) return;
-  st.server = side; st.init = side;
+  if (st.live && leaseMode(_refCur.mid) !== "owner" && !refLeaseClaimable(_refCur.mid)) return;
+  st.server = side; st.init = side; st.initChosen = true;
+  markBegan(_refCur.mid); // first-server confirmation begins the match
+  // Batch 14: first-server confirmation takes the input lease.
+  if (st.live && refLeaseClaimable(_refCur.mid)) leaseClaim(_refCur.mid, "start");
   refSaveDrafts(); refPublishLive(); renderReferee();
 }
 function refMinusUI(e, side){
   if (e && e.stopPropagation) e.stopPropagation();
   if (!_refCur) return;
   var st = _refDrafts[_refCur.mid]; if (!st) return;
+  if (st.live && (leaseMode(_refCur.mid) !== "owner" || leaseState(_refCur.mid).confirmAsk)) return;
   if (refMinus(st, side)){ refSaveDrafts(); refPublishLive(); }
   renderReferee();
 }
@@ -6622,7 +7712,11 @@ function openReferee(evId, mid){
   var pl = matchPlayers(ev, m, all);
   if (!pl.p1 || !pl.p2 || pl.p1 === "BYE" || pl.p2 === "BYE"){ alert("対戦が確定してから開いてください"); return; }
   closeScoreModal();
-  if (!state.results[mid] && !(state.live && state.live[mid])) startMatch(mid);
+  // A match voided by a force correction stays stopped until HQ
+  // restarts it from the board; opening the referee screen only
+  // shows the cancellation notice (draft is kept on this device).
+  var voidedStop = !!voidedFor(mid) && !state.results[mid] && !(state.live && state.live[mid]);
+  if (!voidedStop && !state.results[mid] && !(state.live && state.live[mid])) startMatch(mid);
   if (!_refDrafts[mid]){ var exRec = liveScoreOf(mid); _refDrafts[mid] = exRec ? draftFromLiveRec(exRec) : { games: [[]], server: "A", init: "A", live: false }; refSaveDrafts(); }
   _refCur = { evId: evId, mid: mid };
   renderReferee();
@@ -6633,26 +7727,47 @@ function closeReferee(){
   var ov = document.getElementById("refOverlay");
   if (ov){ ov.style.display = "none"; ov.innerHTML = ""; }
   _refCur = null;
+  leaseStopWake();
+}
+function refVoidedStop(){
+  if (!_refCur) return false;
+  var mid = _refCur.mid;
+  return !!voidedFor(mid) && !state.results[mid] && !(state.live && state.live[mid]);
 }
 function refTapUI(side){
-  if (!_refCur) return;
+  if (!_refCur || refVoidedStop()) return;
   var ev = evById(_refCur.evId); var all = allMatches(ev);
   var m = all.find(function(x){ return x.id === _refCur.mid; });
   var st = _refDrafts[_refCur.mid]; if (!st) return;
+  // Batch 14: in live mode only the lease owner counts. The first
+  // rally of a fresh broadcast claims (server choice accepted);
+  // watch / demoted / claiming / confirm-waiting stay locked, and
+  // a restored draft never resumes before its claim succeeds.
+  if (st.live && leaseMode(_refCur.mid) !== "owner"){
+    if (refLeaseClaimable(_refCur.mid)) leaseClaim(_refCur.mid, "start");
+    else return;
+  }
+  if (!st.live && leaseMode(_refCur.mid) === "none" && !leaseState(_refCur.mid).quitClassic && leaseOtherAlive(_refCur.mid)) return;
+  if (st.live && leaseState(_refCur.mid).confirmAsk) return;
   refTap(st, side, refDec(ev, m));
+  if (refTotal(st) > 0) markBegan(_refCur.mid); // first rally point begins it
   refSaveDrafts(); refPublishLive(); renderReferee();
 }
 function refUndoUI(){
-  if (!_refCur) return;
+  if (!_refCur || refVoidedStop()) return;
   var st = _refDrafts[_refCur.mid]; if (!st) return;
+  if (st.live && (leaseMode(_refCur.mid) !== "owner" || leaseState(_refCur.mid).confirmAsk)) return;
   refUndo(st); refSaveDrafts(); refPublishLive(); renderReferee();
 }
 function refServeUI(e){
   if (e && e.stopPropagation) e.stopPropagation();
   if (!_refCur) return;
   var st = _refDrafts[_refCur.mid]; if (!st || refTotal(st) > 0) return;
+  if (st.live && leaseMode(_refCur.mid) !== "owner" && !refLeaseClaimable(_refCur.mid)) return;
   st.server = st.server === "A" ? "B" : "A";
-  st.init = st.server;
+  st.init = st.server; st.initChosen = true;
+  markBegan(_refCur.mid); // first-server confirmation begins the match
+  if (st.live && refLeaseClaimable(_refCur.mid)) leaseClaim(_refCur.mid, "start");
   refSaveDrafts(); refPublishLive(); renderReferee();
 }
 function refDiscard(){
@@ -6682,6 +7797,19 @@ function refFinalize(){
   rec.initServer = st.init || "A";
   if (prev && prev.point) rec.point = prev.point;
   var mid = _refCur.mid;
+  if (refVoidedStop()){ showToastMsg("この試合は取り消されています。本部に確認してください"); return; }
+  // Batch 14: while another device holds a live input lease, this
+  // device cannot submit (the server refuses it too). HQ direct
+  // input remains the exit.
+  if (leaseOtherAlive(mid)){
+    alert("この試合は別の端末で入力中のため、ここからは結果を出せません。入力している端末から出すか、本部に伝えてください。");
+    return;
+  }
+  if (st.live && (leaseMode(mid) === "watch" || leaseMode(mid) === "demoted" || leaseMode(mid) === "claiming" || leaseState(mid).confirmAsk)){
+    showToastMsg("この端末は閲覧のみです。入力している端末から結果を出してください");
+    return;
+  }
+  markBegan(mid); // referee saved the result: the match had begun
   if (state.meta.signOff){
     // Sign-off mode (batch 9): the referee's result waits for
     // the HQ operator's confirmation. The match STAYS live (the
@@ -6692,6 +7820,7 @@ function refFinalize(){
     state.pending = state.pending || {};
     state.pending[mid] = rec;
     delete _refDrafts[mid]; refSaveDrafts();
+    leaseRelease(mid);
     liveScoreClear(mid);
     closeReferee();
     touchConfig();
@@ -6699,8 +7828,10 @@ function refFinalize(){
     render();
     return;
   }
-  closeReferee();
-  setResult(mid, rec);
+  // Sign-off off: the impact guard may still block (a correction
+  // that moves a started downstream match). The referee gets the
+  // "ask HQ" dialog with no force exit, and the draft survives.
+  setResult(mid, rec, false, { fromReferee: true, onSaved: function(){ closeReferee(); } });
 }
 
 // --- sign-off confirmation (batch 9, stage C) ---
@@ -6718,9 +7849,14 @@ function confirmPending(mid){
   if (!canEdit()) return;
   var rec = state.pending && state.pending[mid];
   if (!rec) return;
-  delete state.pending[mid];
-  touchConfig();
-  setResult(mid, rec);
+  // The impact guard applies at confirmation time (the pending
+  // submission itself was exempt). The pending record is deleted
+  // only when the save lands, so a blocked confirmation does not
+  // lose the referee's submission.
+  setResult(mid, rec, false, { onSaved: function(){
+    if (state.pending) delete state.pending[mid];
+    touchConfig();
+  } });
 }
 function rejectPending(mid){
   if (!canEdit()) return;
@@ -6730,6 +7866,237 @@ function rejectPending(mid){
   showToastMsg("差し戻しました（試合は続行中です）");
   render();
 }
+// ===== correction impact dialogs (batch 13) =====
+var _impactCtx = null;
+var _forceTimer = 0;
+function impactMatchLabel(mid){
+  var f = findMatchGlobal(mid);
+  return f ? vsTag(f.ev, f.m) : mid;
+}
+function impactStatusLabel(a){
+  if (a.auto) return "不戦勝（自動）";
+  if (a.status === "done") return "終了";
+  if (a.status === "pending") return "サイン待ち";
+  if (a.status === "playing") return "試合中" + (a.court ? "（コート" + a.court + "）" : "");
+  if (a.status === "assigned") return "割当済み（審判待ち）" + (a.court ? "（コート" + a.court + "）" : "");
+  return "まだ始まっていません";
+}
+function impactLineHTML(a){
+  var ev = evById(a.evId);
+  var nm = function(pid){ return ev ? playerName(ev, pid) : "—"; };
+  var pair = function(p){ return nm(p[0]) + " vs " + nm(p[1]); };
+  var change = a.geko ? "配置が変わる可能性があります" : pair(a.before) + " → " + pair(a.after);
+  return '<div style="margin:6px 0">・' + esc(impactMatchLabel(a.mid)) + "：" + esc(change) + "（" + esc(impactStatusLabel(a)) + "）</div>";
+}
+function impactLinesHTML(imp){
+  var shown = imp.slice(0, 5).map(impactLineHTML).join("");
+  if (imp.length >= 6) shown += '<div style="margin:6px 0">ほか' + (imp.length - 5) + '試合</div>';
+  return shown;
+}
+function impactIntroText(ctx){
+  var f = findMatchGlobal(ctx.mid);
+  var label = impactMatchLabel(ctx.mid);
+  var prev = state.results[ctx.mid];
+  var nm = function(pid){ return f ? playerName(f.ev, pid) : "—"; };
+  if (!ctx.rec) return label + " の結果（" + (prev && prev.winner ? nm(prev.winner) + " 勝ち" : "記録") + "）を取り消します。";
+  if (prev && prev.winner && ctx.rec.winner && prev.winner !== ctx.rec.winner)
+    return label + " の結果を『" + nm(prev.winner) + " 勝ち』から『" + nm(ctx.rec.winner) + " 勝ち』に直します。";
+  if (prev) return label + " の結果を直します。";
+  return label + " の結果を入力します。";
+}
+function showImpactDialog(mid, rec, imp, opts){
+  opts = opts || {};
+  _impactCtx = { mid: mid, rec: rec, imp: imp, opts: opts, stale: false, forceView: false, sig: impactSignature(imp) };
+  renderImpactDialog();
+}
+// While a confirmation is open, any state change re-derives the
+// impact; if it moved, the dialog updates and the main button
+// waits for a fresh acknowledgement (batch 13 failure mode 6).
+function impactDialogRefresh(){
+  if (!_impactCtx) return;
+  var ov = document.getElementById("modalOverlay");
+  if (!ov || ov.style.display === "none") return;
+  var imp2 = impactOf(_impactCtx.mid, _impactCtx.rec);
+  if (impactSignature(imp2) !== _impactCtx.sig){
+    _impactCtx.imp = imp2; _impactCtx.sig = impactSignature(imp2);
+    _impactCtx.stale = true; _impactCtx.forceView = false;
+    renderImpactDialog();
+  }
+}
+function impactSheet(title, body, foot){
+  return '<div class="msheet"><div class="mhead"><div class="mt">' + esc(title) + '</div>' +
+    '<button class="mclose" onclick="impactCancel()">×</button></div>' +
+    '<div class="mbody">' + body + '</div>' +
+    '<div class="mfoot">' + foot + '</div></div>';
+}
+function renderImpactDialog(){
+  var ctx = _impactCtx; if (!ctx) return;
+  var tier = impactTier(ctx.imp);
+  var staleNote = ctx.stale
+    ? '<div style="padding:10px 12px;background:#fff8e1;border:2px solid #dd8800;margin-bottom:10px;font-weight:700">状況が変わりました。もう一度確認してください。</div>' : "";
+  var h = "";
+  if (ctx.opts.fromReferee){
+    h = impactSheet("本部に確認してください",
+      staleNote + '<div>' + esc(impactIntroText(ctx)) + '</div>' + impactLinesHTML(ctx.imp) +
+      '<div style="margin-top:8px">次の試合がすでに始まっているため、審判画面からは直せません。本部に確認してください。</div>',
+      '<button class="btn" style="min-height:48px" onclick="impactCancel()">閉じる</button>');
+  } else if (ctx.forceView){
+    var courts = [];
+    ctx.imp.forEach(function(a){ if (a.court && courts.indexOf(a.court) < 0) courts.push(a.court); });
+    h = impactSheet("強制的に直します",
+      staleNote + '<div>' + esc(impactIntroText(ctx)) + '</div>' + impactLinesHTML(ctx.imp) +
+      '<div style="margin-top:8px">次の試合の記録（点数・結果）は無効になり、控えとして残ります。審判の端末には『取り消されました』と出ます。' +
+      (courts.length ? courts.map(function(c){ return "コート" + c; }).join("・") + " の審判に連絡してください。" : "審判に連絡してください。") + '</div>',
+      '<button class="btn ghost" style="min-height:48px" onclick="impactForceBack()">やめる</button>' +
+      '<button class="btn danger" id="impact-force-btn" style="min-height:48px" ' +
+      'onpointerdown="impactForcePressStart(event)" onpointerup="impactForcePressEnd()" onpointerleave="impactForcePressEnd()" onpointercancel="impactForcePressEnd()" ' +
+      'onkeydown="if(!event.repeat&&(event.key===\'Enter\'||event.key===\' \'))impactForcePressStart(event)" onkeyup="impactForcePressEnd()">長押しで実行（1.5秒）</button>');
+  } else if (tier === "B"){
+    var anyAssigned = ctx.imp.some(function(a){ return a.status === "assigned"; });
+    h = impactSheet("次の対戦が変わります",
+      staleNote +
+      (ctx.imp.length > 5 ? '<div style="font-weight:900;font-size:16px;margin-bottom:6px">' + ctx.imp.length + '試合の対戦が変わります。</div>' : "") +
+      '<div>' + esc(impactIntroText(ctx)) + '</div>' + impactLinesHTML(ctx.imp) +
+      (anyAssigned ? '<div style="margin-top:8px">コートに入っていた試合は、待機に戻します。</div>' : ""),
+      '<button class="btn ghost" style="min-height:48px" onclick="impactCancel()">やめる</button>' +
+      (ctx.stale
+        ? '<button class="btn" style="min-height:48px" onclick="impactAckStale()">確認しました</button>'
+        : '<button class="btn" style="min-height:48px" onclick="impactConfirm()">直す</button>'));
+  } else {
+    var deepest = impactDeepest(ctx.imp);
+    var canCancel = deepest && (ctx.opts.chainDepth || 0) < 3;
+    h = impactSheet("この結果は直せません",
+      staleNote + '<div>' + esc(impactIntroText(ctx)) + '</div>' +
+      '<div style="margin-top:6px">このまま直すと、すでに始まっている次の試合の対戦者が変わります。</div>' +
+      impactLinesHTML(ctx.imp) +
+      (deepest ? '<div style="margin-top:8px">先に ' + esc(impactMatchLabel(deepest.mid)) + ' を取り消してから直してください。</div>' : "") +
+      '<div style="margin-top:14px"><button class="linkbtn" style="color:var(--bad)" onclick="impactForceView()">それでも直す（強制）…</button></div>',
+      (canCancel ? '<button class="btn ghost" style="min-height:48px" onclick="impactCancelDownstream()">' + esc(impactMatchLabel(deepest.mid)) + ' を取り消す…</button>' : "") +
+      '<button class="btn" style="min-height:48px" onclick="impactCancel()">戻る</button>');
+  }
+  showSheet(h);
+  var ov = document.getElementById("modalOverlay");
+  if (ov){
+    ov.style.zIndex = ctx.opts.fromReferee ? "220" : "";
+    ov.onclick = function(e){ if (e.target === ov) impactCancel(); };
+  }
+}
+function impactAckStale(){ if (_impactCtx){ _impactCtx.stale = false; renderImpactDialog(); } }
+function impactCancel(){
+  var ctx = _impactCtx; _impactCtx = null;
+  if (_forceTimer){ clearTimeout(_forceTimer); _forceTimer = 0; }
+  closeScoreModal();
+  if (ctx && ctx.opts.onCancel) ctx.opts.onCancel();
+}
+function impactConfirm(){
+  var ctx = _impactCtx; if (!ctx || ctx.stale) return;
+  // Recompute at the moment of the press (MQTT/local has no
+  // server re-check): if the impact moved, show it again.
+  var imp2 = impactOf(ctx.mid, ctx.rec);
+  if (impactSignature(imp2) !== ctx.sig){
+    ctx.imp = imp2; ctx.sig = impactSignature(imp2); ctx.stale = true; renderImpactDialog(); return;
+  }
+  var cancelLive = imp2.filter(function(a){ return a.status === "assigned"; }).map(function(a){ return a.mid; });
+  _impactCtx = null; closeScoreModal();
+  setResult(ctx.mid, ctx.rec, !!ctx.opts.isUndo,
+    { confirmed: true, affects: imp2, cancelLive: cancelLive, onSaved: ctx.opts.onSaved });
+}
+function impactDeepest(imp){
+  var cs = imp.filter(function(a){ return a.status === "playing" || a.status === "pending" || a.status === "done"; });
+  cs.sort(function(x, y){
+    var fx = findMatchGlobal(x.mid), fy = findMatchGlobal(y.mid);
+    var rx = fx ? (fx.m.round || 0) : 0, ry = fy ? (fy.m.round || 0) : 0;
+    return (ry - rx) || (statusRank(y.status) - statusRank(x.status));
+  });
+  return cs[0] || null;
+}
+function liveScoreText(rec){
+  var parts = (rec.games || []).map(function(g){ return g[0] + "-" + g[1]; });
+  if (!rec.winner && rec.cur && (rec.cur[0] || rec.cur[1])) parts.push(rec.cur[0] + "-" + rec.cur[1]);
+  return parts.join(", ");
+}
+// Cancel the deepest downstream match, then reopen this dialog
+// with the recomputed impact (one at a time, at most 3 deep).
+function impactCancelDownstream(){
+  var ctx = _impactCtx; if (!ctx) return;
+  var target = impactDeepest(ctx.imp); if (!target) return;
+  var label = impactMatchLabel(target.mid);
+  var msg;
+  if (target.status === "playing"){
+    var sc = liveScoreOf(target.mid);
+    msg = label + " の点数" + (sc ? "（" + liveScoreText(sc) + "）" : "") + "は消えます。審判にも連絡してください。";
+  } else if (target.status === "pending"){
+    msg = label + " のサイン待ち提出を取り消します。審判にも連絡してください。";
+  } else {
+    var r = state.results[target.mid];
+    msg = label + " の結果" + (r && r.score ? "（" + r.score + "）" : "") + "を取り消します。さらに下流の試合があれば、順に取り消しが必要です。";
+  }
+  if (!confirm(msg)) return;
+  var origOpts = Object.assign({}, ctx.opts, { chainDepth: (ctx.opts.chainDepth || 0) + 1 });
+  var origMid = ctx.mid, origRec = ctx.rec;
+  function reopen(){ showImpactDialog(origMid, origRec, impactOf(origMid, origRec), origOpts); }
+  _impactCtx = null;
+  if (target.status === "done"){
+    setResult(target.mid, null, false, { chainDepth: origOpts.chainDepth, onSaved: reopen, onCancel: reopen });
+  } else {
+    clearMatchLocal(target.mid);
+    touchLive(); srvLiveOp(target.mid, "clear"); touchConfig();
+    sync.lastEdit = Date.now(); saveState(); publishState(); render();
+    reopen();
+  }
+}
+function impactForceView(){ if (_impactCtx){ _impactCtx.forceView = true; renderImpactDialog(); } }
+function impactForceBack(){
+  if (_forceTimer){ clearTimeout(_forceTimer); _forceTimer = 0; }
+  if (_impactCtx){ _impactCtx.forceView = false; renderImpactDialog(); }
+}
+function impactForcePressStart(e){
+  if (e && e.preventDefault) e.preventDefault();
+  if (_forceTimer) clearTimeout(_forceTimer);
+  var b = document.getElementById("impact-force-btn");
+  if (b) b.textContent = "そのまま押し続けてください…";
+  _forceTimer = setTimeout(function(){ _forceTimer = 0; impactForceExecute(); }, 1500);
+}
+function impactForcePressEnd(){
+  if (_forceTimer){
+    clearTimeout(_forceTimer); _forceTimer = 0;
+    var b = document.getElementById("impact-force-btn");
+    if (b) b.textContent = "長押しで実行（1.5秒）";
+  }
+}
+function impactForceExecute(){
+  var ctx = _impactCtx; if (!ctx) return;
+  var imp2 = impactOf(ctx.mid, ctx.rec);
+  if (impactSignature(imp2) !== ctx.sig){
+    ctx.imp = imp2; ctx.sig = impactSignature(imp2); ctx.stale = true; ctx.forceView = false;
+    renderImpactDialog(); return;
+  }
+  _impactCtx = null; closeScoreModal();
+  setResult(ctx.mid, ctx.rec, !!ctx.opts.isUndo,
+    { force: true, affects: imp2, onSaved: ctx.opts.onSaved });
+}
+// Parked records from force corrections, on the HQ board.
+function voidedCardHTML(){
+  if (VIEWER || !canEdit()) return "";
+  var list = state.voided || [];
+  if (!list.length) return "";
+  return '<div class="card" style="margin-top:12px;border:2px solid #dd8800"><h3 style="margin-top:0">無効にした記録（控え）</h3>' +
+    '<div class="sub">強制訂正で無効になった記録です。対戦者が控えと一致するときだけ戻せます。</div>' +
+    list.map(function(v, i){
+      var f = findMatchGlobal(v.mid);
+      var nm = function(pid){ return f ? playerName(f.ev, pid) : "—"; };
+      var want = v.players || [null, null];
+      var what = v.rec ? "結果 " + (v.rec.score || "") : (v.pending ? "サイン待ち提出" : "配信点数");
+      var can = voidedRestoreCheck(v);
+      return '<div class="qrow"><span class="qnames">' + esc(impactMatchLabel(v.mid)) + "：" + esc(nm(want[0])) + " vs " + esc(nm(want[1])) +
+        ' <span class="mini">（' + esc(what) + '）</span></span>' +
+        (can
+          ? '<button class="btn small qstart" onclick="restoreVoided(' + i + ')">無効にした記録を戻す</button>'
+          : '<span class="mini">対戦者が一致しないため戻せません</span>') +
+        '</div>';
+    }).join("") + '</div>';
+}
+
 function renderReferee(){
   var ov = document.getElementById("refOverlay"); if (!ov || !_refCur) return;
   var ev = evById(_refCur.evId); var all = allMatches(ev);
@@ -6760,34 +8127,112 @@ function renderReferee(){
       '<button class="btn small' + (st.init === "B" ? "" : " ghost") + '" onclick="refSetInit(\'B\')">' + esc(playerName(ev, pl.p2)) + '</button></div>';
   }
   var liveBar = "";
-  if (st.live){
+  var lMode = leaseMode(_refCur.mid);
+  var lRec = liveScoreOf(_refCur.mid);
+  var lAgeSec = Math.max(0, Math.round(leaseAgeMs(_refCur.mid) / 1000));
+  var lAgeText = lAgeSec >= 90 ? Math.round(lAgeSec / 60) + "分前" : lAgeSec + "秒前";
+  var leaseEntryBar = function(){
+    // Another device inputs, or a stopped record waits: the entry
+    // itself carries the state, watch is the primary action.
+    if (leaseOtherAlive(_refCur.mid)){
+      var waitMs = leaseState(_refCur.mid).recentWaitUntil - Date.now();
+      return '<div style="padding:10px 12px;background:#fff8e1;border-bottom:2px solid #dd8800">' +
+        '<div style="font-weight:900">この試合は別の端末で入力中です（' + lAgeText + 'に更新・点数 ' + esc(leaseCurText(lRec)) + '）</div>' +
+        (waitMs > 0 ? '<div style="margin-top:6px;font-weight:700;color:var(--bad)">切り替えたばかりです。あと' + Math.ceil(waitMs / 1000) + '秒お待ちください</div>' : "") +
+        '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="flex:1;min-height:48px" onclick="refLeaseWatch()">見るだけ</button>' +
+        '<button class="btn ghost" style="flex:1;min-height:48px" onclick="refLeaseTakeover()"' + (waitMs > 0 ? " disabled" : "") + '>この端末で入力する</button></div>' +
+        '<div style="margin-top:6px"><button class="linkbtn" onclick="refLeaseQuit()">配信せずこの端末だけで数える</button></div></div>';
+    }
+    if (lRec && lRec.lease && lRec.lease.dev){
+      var mine = lRec.lease.dev === devId();
+      var head = mine && leaseStatus(_refCur.mid) === "inputting"
+        ? "この端末で配信中でした（" + lAgeText + "に更新・点数 " + esc(leaseCurText(lRec)) + "）"
+        : "この試合の入力は止まっています（" + lAgeText + "・最後の点数 " + esc(leaseCurText(lRec)) + "）";
+      return '<div style="padding:10px 12px;background:#fff8e1;border-bottom:2px solid #dd8800">' +
+        '<div style="font-weight:900">' + head + '</div>' +
+        '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="flex:1;min-height:48px" onclick="refLeaseContinue()">この端末で続きから入力する</button>' +
+        '<button class="btn ghost" style="flex:1;min-height:48px" onclick="refLeaseWatch()">見るだけ</button></div>' +
+        '<div style="margin-top:6px"><button class="linkbtn" onclick="refLeaseQuit()">配信せずこの端末だけで数える</button></div></div>';
+    }
+    return "";
+  };
+  if (st.live && lMode === "demoted"){
+    var dm = leaseState(_refCur.mid).demoted || {};
+    liveBar = '<div style="padding:10px 12px;background:#fdecea;border-bottom:2px solid var(--bad)">' +
+      '<div style="font-weight:900;color:var(--bad)">この試合は別の端末に切り替わりました。この端末は閲覧のみです。最新の点数：' + esc(dm.latest || leaseCurText(lRec)) + '</div>' +
+      '<div style="margin-top:4px;font-size:13px">あなたの端末の点数：' + esc(dm.my || "—") + '／最新：' + esc(dm.latest || "—") + '</div>' +
+      (dm.unacked ? '<div style="margin-top:4px;font-size:13px;font-weight:700">切り替え前に送れなかった点が' + dm.unacked + '点あります。実際の点数と合っているか確認してください。</div>' : "") +
+      '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="flex:1;min-height:48px" onclick="refLeaseWatch()">見るだけ続ける</button>' +
+      '<button class="btn ghost" style="flex:1;min-height:48px" onclick="refLeaseQuit()">入力をやめる</button></div></div>';
+  } else if (st.live && lMode === "watch"){
+    liveBar = '<div style="padding:10px 12px;background:#eef7fb;border-bottom:2px solid var(--cy)">' +
+      '<div style="font-weight:900;color:var(--cy-dark)">見るだけ（別の端末で入力中・' + lAgeText + 'に更新）</div>' +
+      '<div style="margin-top:4px;font-size:13px">最新の点数：' + esc(leaseCurText(lRec)) + '</div>' +
+      '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" style="flex:1;min-height:48px" onclick="refLeaseTakeover()">この端末で入力する</button>' +
+      '<button class="btn ghost" style="flex:1;min-height:48px" onclick="refLeaseQuit()">見るのをやめる</button></div></div>';
+  } else if (st.live && lMode === "claiming"){
+    liveBar = '<div style="padding:10px 12px;background:#fff8e1;border-bottom:2px solid #dd8800;font-weight:900">入力権を確認しています…このまま待ってください</div>';
+  } else if (st.live && lMode === "owner" && leaseState(_refCur.mid).confirmAsk){
+    var srvName = lRec ? playerName(ev, lRec.serve === 2 ? pl.p2 : pl.p1) : "";
+    var srvCourt = lRec ? (liveServeBox(lRec) === "L" ? "コート左" : "コート右") : "";
+    var gameNo = lRec ? (lRec.games || []).length + 1 : 1;
+    liveBar = '<div style="padding:10px 12px;background:#fff8e1;border-bottom:2px solid #dd8800">' +
+      '<div style="font-weight:900">ここから続けます：第' + gameNo + 'ゲーム ' + esc(leaseCurText(lRec)) + '、サーブ：' + esc(srvName) + '（' + srvCourt + '）。合っていなければ「1つ戻す」で直してください。</div>' +
+      '<div style="margin-top:8px"><button class="btn" style="width:100%;min-height:48px" onclick="refLeaseConfirmContinue()">この点数で続ける</button></div></div>';
+  } else if (st.live && lMode === "owner"){
+    var unackedN = leaseUnackedCount(_refCur.mid);
     liveBar = '<div style="padding:10px 12px;background:#eef7fb;border-bottom:2px solid var(--cy)">' +
       '<div style="font-weight:900;color:var(--cy-dark)">● ライブ配信中<span style="font-weight:600;color:var(--sub);font-size:12px"> — タップするたび、観戦ページの点数が動きます。各パネルの「−1 訂正」で、その側の直近の1点を取り消せます</span></div>' + fsBtns +
+      (unackedN ? '<div style="margin-top:4px;font-size:12px;font-weight:700">送信待ち ' + unackedN + '点</div>' : "") +
       '<div style="margin-top:8px"><button class="btn ghost small" onclick="refLiveStop()">配信を止める（最後の点数は残す）</button> <button class="linkbtn" style="color:var(--bad)" onclick="refLiveClearData()">配信データを取り消す</button></div></div>';
+  } else if (st.live && leaseEntryBar()){
+    liveBar = leaseEntryBar();
+  } else if (st.live){
+    liveBar = '<div style="padding:10px 12px;background:#eef7fb;border-bottom:2px solid var(--cy)">' +
+      '<div style="font-weight:900;color:var(--cy-dark)">ライブ配信：最初のサーブを選ぶと配信が始まります</div>' + fsBtns +
+      '<div style="margin-top:8px"><button class="btn ghost small" onclick="refLiveStop()">配信をやめる</button></div></div>';
+  } else if (canLive && leaseEntryBar()){
+    liveBar = leaseEntryBar();
   } else if (canLive){
     liveBar = '<div style="padding:10px 12px;background:#fff;border-bottom:1px solid var(--line)">' +
       '<button class="btn" style="width:100%" onclick="refLiveStart()">ライブ配信で入力（観戦ページに点数がすぐ出ます）</button>' + fsBtns + '</div>';
   } else if (!prev){
     liveBar = '<div style="padding:8px 12px;background:#fff8e1;border-bottom:1px solid #e0c56a;font-size:13px">この試合は開始されていないため、ライブ配信はできません（開始すると配信できるようになります）。</div>';
   }
+  var leaseLocked = (st.live && (lMode !== "owner" || leaseState(_refCur.mid).confirmAsk)) ||
+    (lMode === "none" && !leaseState(_refCur.mid).quitClassic && leaseOtherAlive(_refCur.mid));
+  var watchRec = ((lMode === "watch" || lMode === "demoted" ||
+    (lMode === "none" && !leaseState(_refCur.mid).quitClassic && lRec && lRec.lease && lRec.lease.dev !== devId())) && lRec) ? lRec : null;
   function panel(side, pid, pts, gamesWon){
     var isWin = win === side;
-    return '<div class="rpanel' + (isWin ? " winp" : "") + '" onclick="refTapUI(\'' + side + '\')">' +
+    if (watchRec){
+      pts = watchRec.cur ? watchRec.cur[side === "A" ? 0 : 1] : 0;
+      gamesWon = (watchRec.games || []).filter(function(g){ return side === "A" ? g[0] > g[1] : g[1] > g[0]; }).length;
+      isWin = watchRec.winner === (side === "A" ? 1 : 2);
+    }
+    return '<div class="rpanel' + (isWin ? " winp" : "") + '"' + (leaseLocked ? ' style="opacity:.55"' : "") + ' onclick="refTapUI(\'' + side + '\')">' +
       '<div class="rsrv">' + (st.server === side ? "● サーブ" + (refTotal(st) === 0 ? ' <button class="linkbtn" style="color:#cf222e;font-weight:800" onclick="refServeUI(event)">変更</button>' : "") : "") + '</div>' +
       '<div class="brushname rname">' + nameLinesHTML(playerName(ev, pid), 6) + '</div>' +
       (playerKana(ev, pid) ? '<div class="rkana">' + esc(playerKana(ev, pid)) + '</div>' : "") +
       '<div class="raff">' + esc(playerAff(ev, pid)) + '</div>' +
       '<div class="rscore"' + (win && !isWin ? ' style="opacity:.35"' : "") + '>' + pts + '</div>' +
       '<div class="rgames">ゲーム ' + gamesWon + ' ／ ' + refNeed(dec) + 'で勝利</div>' +
-      (st.live ? '<button class="linkbtn" style="font-weight:800;padding:8px 14px" onclick="refMinusUI(event,\'' + side + '\')">−1 訂正</button>' : "") +
+      (st.live && !leaseLocked ? '<button class="linkbtn" style="font-weight:800;padding:8px 14px" onclick="refMinusUI(event,\'' + side + '\')">−1 訂正</button>' : "") +
       (isWin ? '<div style="font-weight:900;color:var(--cy-dark)">勝者</div>' : "") +
       '</div>';
   }
+  if (watchRec){
+    hist = (watchRec.games || []).map(function(g, i){
+      return '<span class="chip">第' + (i + 1) + 'ゲーム ' + g[0] + "-" + g[1] + '</span>';
+    }).join("") + (watchRec.cur && (watchRec.cur[0] || watchRec.cur[1])
+      ? '<span class="chip">第' + ((watchRec.games || []).length + 1) + 'ゲーム ' + watchRec.cur[0] + "-" + watchRec.cur[1] + '</span>' : "");
+  }
+  var voidedStop = refVoidedStop();
   ov.innerHTML =
     '<div class="rhead"><div style="flex:1"><div class="rt">審判モード — ' + esc(ev.name) + ' ' + esc(kind) + '</div>' +
     '<div class="rs">' + esc(dec.label) + (sx ? ' ／ ' + sx.court + 'コート ' + esc(sx.time) : "") + ' ／ タップで得点、下書きはこの端末に自動保存</div></div>' +
     '<button class="mclose" onclick="closeReferee()">×</button></div>' +
-    liveBar +
+    (voidedStop ? '<div style="padding:12px;background:#fdecea;border-bottom:2px solid var(--bad);font-weight:700">この試合は本部により取り消されました（対戦者が変わったため）。入力は止まっています。本部に確認してください。</div>' : liveBar) +
     (prev && refTotal(st) === 0 ? '<div style="padding:8px 12px;background:#fff8e1;border-bottom:1px solid #e0c56a;font-size:13px">この試合は結果入力済みです（' + esc(playerName(ev, prev.winner)) + ' の勝ち ' + esc(prev.score || "") + '）。このまま数え直して確定すると上書きされます。</div>' : "") +
     '<div style="padding:8px 10px 0;text-align:center;font-weight:800">第' + curGameNo + 'ゲーム' + (win ? ' — 試合終了' : (lastDecided ? '（前のゲームは終了。タップで開始）' : "")) + '</div>' +
     '<div class="rstage">' + panel("A", pl.p1, cur[0], gw[0]) + panel("B", pl.p2, cur[1], gw[1]) + '</div>' +
@@ -6796,7 +8241,7 @@ function renderReferee(){
     '<button class="btn ghost" onclick="refUndoUI()"' + (refTotal(st) ? "" : " disabled") + '>↩ 1つ戻す</button>' +
     '<button class="btn ghost" onclick="printOfficialSheetDraft()">スコアシート</button>' +
     '<button class="btn ghost" onclick="refToModal()">通常入力</button>' +
-    '<button class="btn rfin" onclick="refFinalize()"' + (win ? "" : " disabled") + '>' + (win ? '確定して適用（' + esc(playerName(ev, win === "A" ? pl.p1 : pl.p2)) + ' の勝ち）' : "確定して適用") + '</button>' +
+    '<button class="btn rfin" onclick="refFinalize()"' + (win && !voidedStop ? "" : " disabled") + '>' + (win ? '確定して適用（' + esc(playerName(ev, win === "A" ? pl.p1 : pl.p2)) + ' の勝ち）' : "確定して適用") + '</button>' +
     '</div>' +
     '<div style="padding:0 10px 10px;background:#fff"><button class="linkbtn" style="color:var(--bad)" onclick="refDiscard()">下書きを破棄</button>' +
     '<button class="linkbtn" style="margin-left:12px" onclick="printOneSheet(\'' + _refCur.mid + '\')">審判用紙（白紙）</button>' +
@@ -7432,6 +8877,7 @@ function render(){
   }
   fitNameLines();
   enhanceLabels(el);
+  impactDialogRefresh();
 }
 // The app has two phases with opposite frequencies: setup (before the
 // day) and operations (the day itself). These two checks drive the
@@ -7475,7 +8921,7 @@ function guideInfo(){
 // place to operate): on-court matches, next matches, awards that are
 // ready to print, and the morning's referee-sheet printing.
 function homeOpsHTML(next){
-  var liveMids = Object.keys(state.live || {}).filter(function(mid){ var r = state.results[mid]; return !(r && r.winner); });
+  var liveMids = effLive().list.map(function(r){ return r.mid; });
   var h = '<div class="card" style="border:2px solid var(--ink)"><h3 style="margin-top:0">今日の運営</h3>';
   if (liveMids.length){
     h += '<div class="en cy">On Court — 試合中</div>' + liveMids.map(function(mid){
@@ -7486,7 +8932,7 @@ function homeOpsHTML(next){
       return '<div class="qrow"><span class="qmeta">' + (court ? court + 'コート' : 'コート未定') + ' ・ ' + esc(f.ev.name) + '</span>' +
         '<span class="qnames">' + nameLinesHTML(playerName(f.ev, pl.p1), 8) + '<i>vs</i>' + nameLinesHTML(playerName(f.ev, pl.p2), 8) + '</span>' +
         (liveScoreOf(mid) ? '<span style="font-weight:900">' + liveChipScore(mid) + '</span>' : "") +
-        '<span class="mini">' + mins + '分</span>' +
+        '<span class="mini">' + (liveAssigned(mid) ? (VIEWER ? "まもなく開始" : "審判待ち") : mins + '分') + '</span>' +
         (VIEWER ? "" : '<button class="btn small qstart" onclick="jumpMatch(\'' + mid + '\')">結果を入れる</button>') + '</div>';
     }).join("");
   } else {
@@ -7573,7 +9019,7 @@ function myPlayerData(){
     var pl = matchPlayers(ev, m, all);
     if (pl.p1 !== my.pid && pl.p2 !== my.pid) return;
     mine.push({ m: m, r: state.results[m.id] || null, s: sm[m.id] || null,
-      live: !!(state.live && state.live[m.id]),
+      live: !!effLiveRec(m.id), assigned: !!effLiveRec(m.id) && liveAssigned(m.id),
       opp: pl.p1 === my.pid ? pl.p2 : pl.p1 });
   });
   mine.sort(function(a, b){ return (a.s ? a.s.slot : 99999) - (b.s ? b.s.slot : 99999); });
@@ -7604,8 +9050,8 @@ function myPlayerNext(evId, pid){
     target = s; targetIdx = i; break;
   }
   if (!target) return { status: "done", ahead: 0 };
-  if (state.live && state.live[target.match.id]){
-    return { status: "live", match: target.match, s: target, ahead: 0, court: liveCourt(target.match.id) };
+  if (effLiveRec(target.match.id)){
+    return { status: "live", assigned: liveAssigned(target.match.id), match: target.match, s: target, ahead: 0, court: liveCourt(target.match.id) };
   }
   var ahead = 0;
   for (var j = 0; j < targetIdx; j++){
@@ -7645,8 +9091,9 @@ function vViewerHome(){
       '<div class="sub">' + esc(md.ev.name) + (md.p.aff ? " ・ " + esc(md.p.aff) : "") + " ・ " + rec.w + "勝 " + rec.l + "敗</div>";
     if (liveM){
       var lc = (state.liveCourt && state.liveCourt[liveM.m.id]) || (liveM.s ? liveM.s.court : "");
-      h += '<div style="margin-top:10px;padding:10px 12px;background:var(--ink);color:#fff"><div class="en" style="color:var(--cy)">Now Playing — 試合中</div>' +
-        '<div style="font-size:17px;font-weight:800;margin-top:2px">' + (lc ? "試合中です（第" + esc(String(lc)) + "コート）" : "試合中です") + '</div>' +
+      var _asg = !!liveM.assigned;
+      h += '<div style="margin-top:10px;padding:10px 12px;background:var(--ink);color:#fff"><div class="en" style="color:var(--cy)">' + (_asg ? "Coming Up — まもなく開始" : "Now Playing — 試合中") + '</div>' +
+        '<div style="font-size:17px;font-weight:800;margin-top:2px">' + (_asg ? (lc ? "まもなく開始です（第" + esc(String(lc)) + "コート）" : "まもなく開始です") : (lc ? "試合中です（第" + esc(String(lc)) + "コート）" : "試合中です")) + '</div>' +
         '<div>' + esc(oppLabel(md.ev, md, liveM)) + '</div>' + liveScoreHTML(liveM.m.id) + '</div>';
     } else if (nextM){
       var nx = myPlayerNext(md.ev.id, md.p.id);
@@ -9330,13 +10777,14 @@ function vTour(){
 // so the board and the venue big display can never drift apart.
 function schedReady(s){
   var r = state.results[s.match.id]; if (r && r.winner) return false;
-  if (state.live && state.live[s.match.id]) return false;
+  if (effLiveRec(s.match.id)) return false;
   var ev = evById(s.match.evId); var pl = matchPlayers(ev, s.match, null);
   return pl.p1 && pl.p2 && pl.p1 !== "BYE" && pl.p2 !== "BYE";
 }
 function courtLiveMap(sched, courts){
   var byMid = {}; sched.forEach(function(x){ byMid[x.match.id] = x; });
-  var liveMids = Object.keys(state.live || {}).filter(function(mid){ var r = state.results[mid]; return !(r && r.winner); });
+  var _eff = effLive();
+  var liveMids = _eff.list.map(function(r){ return r.mid; });
   // Live matches outside the schedule (gekokujo rounds are
   // generated on the day, never scheduled) still belong on the
   // board: pick them up when they carry a court and resolve.
@@ -9351,12 +10799,12 @@ function courtLiveMap(sched, courts){
   // Each court shows one live match: the one assigned to that court
   // (an explicit start-time choice wins over the timetable), earliest first.
   var shownOnCourt = {}, courtOf = {};
-  liveMids.slice().sort(function(a, b){ return (state.live[a] || 0) - (state.live[b] || 0); }).forEach(function(mid){
-    var c = liveCourt(mid);
-    courtOf[mid] = c;
-    if (c && c >= 1 && c <= courts && !shownOnCourt[c] && byMid[mid]) shownOnCourt[c] = mid;
+  _eff.list.forEach(function(r){
+    var c = r.court || liveCourt(r.mid);
+    courtOf[r.mid] = c;
+    if (c && c >= 1 && c <= courts && !shownOnCourt[c] && byMid[r.mid]) shownOnCourt[c] = r.mid;
   });
-  return { byMid: byMid, liveMids: liveMids, shownOnCourt: shownOnCourt, courtOf: courtOf };
+  return { byMid: byMid, liveMids: liveMids, shownOnCourt: shownOnCourt, courtOf: courtOf, dup: _eff.dup, eff: _eff };
 }
 function nextOnCourt(sched, c){
   return sched.filter(function(x){ return x.court === c && schedReady(x); }).sort(function(a, b){ return (a.day - b.day) || (a.slot - b.slot); })[0] || null;
@@ -9399,7 +10847,7 @@ function vVenue(){
     h += '<div class="card court-card"><span class="ghostnum">' + c + '</span><div class="courthead"><span class="cl">COURT</span><span class="cn">' + c + '</span></div>';
     if (cur){
       var cev = evById(cur.match.evId);
-      h += vsHTML(cev, cur.match, "live", '<i class="livedot">●</i> 試合中 ' + liveElapsedMin(cur.match.id) + '分');
+      h += vsHTML(cev, cur.match, "live", liveAssigned(cur.match.id) ? '<i class="livedot">●</i> まもなく開始' : '<i class="livedot">●</i> 試合中 ' + liveElapsedMin(cur.match.id) + '分');
     } else {
       h += '<div class="venue-idle">試合なし</div>';
     }
@@ -9431,7 +10879,7 @@ function boardProgress(){
       total++;
       var r = state.results[m.id];
       if (r && r.winner){ done++; return; }
-      if (state.live && state.live[m.id]){ live++; return; }
+      if (effLiveRec(m.id)){ live++; return; }
       var pl = matchPlayers(ev, m, ms);
       if (pl.p1 === "BYE" || pl.p2 === "BYE"){ done++; return; }
       if (pl.p1 && pl.p2) waiting++;
@@ -9461,44 +10909,77 @@ function setAutoFlow(v){
 // manual runs (the bulk button) ignore the toggle. Either way only
 // an operator client places matches, and a fill never nests.
 var _autoFlowBusy = false;
+var _autoFlowToken = 0;
 function maybeAutoFlow(){
   if (state.meta && state.meta.autoFlow && canEdit()) autoFlowFill(false);
+}
+// Candidates for one court in schedule order, ready to start.
+function autoFlowCandidates(sched, c){
+  return sched.filter(function(x){ return x.court === c && schedReady(x); })
+    .sort(function(a, b){ return (a.day - b.day) || (a.slot - b.slot); });
+}
+function autoFlowPlayerBusy(mid){
+  var pids = matchPids(mid);
+  var busy = false;
+  effLive().list.forEach(function(r){
+    if (r.mid === mid) return;
+    var rp = (r.pids && r.pids.length) ? r.pids : matchPids(r.mid);
+    rp.forEach(function(pid){ if (pids.indexOf(pid) >= 0) busy = true; });
+  });
+  return busy;
+}
+// After a player_busy rejection, place the next candidate on the
+// same court. Returns true when a placement was attempted.
+function autoFlowNextCandidate(ctx){
+  var sched = buildSchedule();
+  var cands = autoFlowCandidates(sched, ctx.court);
+  for (var i = 0; i < cands.length; i++){
+    var mid = cands[i].match.id;
+    if (ctx.tried.indexOf(mid) >= 0) continue;
+    if (holdFor(mid)) continue; // correction window (batch 13)
+    if (autoFlowPlayerBusy(mid)) continue;
+    ctx.tried.push(mid);
+    return startMatch(mid, ctx.court, { by: "auto", quiet: true, autoCtx: { tried: ctx.tried, ops: ctx.ops } });
+  }
+  return false;
 }
 function autoFlowFill(manual){
   if (_autoFlowBusy) return 0;
   if (!canEdit()) return 0;
   if (!manual && !(state.meta && state.meta.autoFlow)) return 0;
   _autoFlowBusy = true;
+  var token = ++_autoFlowToken;
   var placed = 0;
+  var ops = { n: 0 }; // live.start ops sent by this run (cap 8)
   try{
     var sched = buildSchedule();
     var courts = Math.max(1, state.meta.courts || 4);
     for (var c = 1; c <= courts; c++){
+      if (token !== _autoFlowToken) break;
+      if (ops.n >= 8) break;
+      if (_livePendingCourt[c]) continue; // answer outstanding: court locked
       var cm = courtLiveMap(sched, courts);
       if (cm.shownOnCourt[c]) continue;
-      var cand = nextOnCourt(sched, c);
+      var cands = autoFlowCandidates(sched, c);
+      if (!cands.length) continue;
+      // Correction window (batch 13): matches whose pairing a
+      // just-recorded result decided wait; independent matches
+      // behind them in the schedule still flow.
+      var cand = null;
+      for (var ci = 0; ci < cands.length; ci++){ if (!holdFor(cands[ci].match.id)){ cand = cands[ci]; break; } }
       if (!cand) continue;
       // A player who is on another court right now cannot walk on
-      // here too — leave this court empty rather than double-book.
-      var busy = {};
-      cm.liveMids.forEach(function(mid){
-        var f = findMatchGlobal(mid); if (!f) return;
-        var pl = matchPlayers(f.ev, f.m, null);
-        if (pl.p1) busy[pl.p1] = 1;
-        if (pl.p2) busy[pl.p2] = 1;
-      });
-      var ev = evById(cand.match.evId); if (!ev) continue;
-      var pl2 = matchPlayers(ev, cand.match, null);
-      if ((pl2.p1 && busy[pl2.p1]) || (pl2.p2 && busy[pl2.p2])) continue;
-      startMatch(cand.match.id, c);
-      placed++;
+      // here too — leave this court empty rather than double-book
+      // or jump the schedule order.
+      if (autoFlowPlayerBusy(cand.match.id)) continue;
+      if (startMatch(cand.match.id, c, { by: "auto", quiet: true, autoCtx: { tried: [cand.match.id], ops: ops } })) placed++;
     }
   } finally { _autoFlowBusy = false; }
   return placed;
 }
 function bulkFillCourts(){
   var n = autoFlowFill(true);
-  showToastMsg(n > 0 ? n + "試合をコートに入れました" : "入れる試合がありません");
+  showToastMsg(n > 0 ? (srvActive() ? n + "試合をコートに入れています…" : n + "試合をコートに入れました") : "入れる試合がありません");
   if (!n) render();
 }
 // --- board drag & drop (batch 9, stage B) ---
@@ -9529,8 +11010,51 @@ function boardDropMatch(mid, court){
   if (!canEdit()) return;
   var f = findMatchGlobal(mid); if (!f) return;
   var r = state.results[mid]; if (r && r.winner) return;
-  if (state.live && state.live[mid]) return;
+  if (effLiveRec(mid)) return;
   startMatch(mid, court);
+}
+// Duplicate live records (MQTT/local): the board shows the
+// effective winner and offers 整理する for the loser. The cancel
+// only runs when the loser's timestamp still matches (ifT), so a
+// record rewritten since the warning was rendered is untouched.
+function dupMatchLabel(mid){
+  var f = findMatchGlobal(mid); if (!f) return mid;
+  var pl = matchPlayers(f.ev, f.m, null);
+  return f.ev.name + "：" + playerName(f.ev, pl.p1) + " vs " + playerName(f.ev, pl.p2);
+}
+function resolveDup(mid, ifT, needConfirm){
+  if (!canEdit()) return;
+  if (!state.live || state.live[mid] !== ifT){
+    showToastMsg("状態が変わっていたため、整理しませんでした。最新の状態に更新しました");
+    render(); return;
+  }
+  if (needConfirm && !confirm("「" + dupMatchLabel(mid) + "」の開始を取り消しますか？\n（試合中の点数は消えます。審判にも連絡してください）")) return;
+  delete state.live[mid];
+  if (state.liveCourt) delete state.liveCourt[mid];
+  if (state.liveMeta) delete state.liveMeta[mid];
+  if (state.liveScore) delete state.liveScore[mid];
+  touchLive();
+  srvLiveOp(mid, "clear");
+  sync.lastEdit = Date.now(); saveState(); publishState(); render();
+  showToastMsg("整理しました。空いたコートには「次の試合を入れる」ボタンが出ます");
+}
+function dupWarningHTML(cm){
+  if (VIEWER || !cm.dup || !cm.dup.length) return "";
+  return cm.dup.map(function(d){
+    var loser = d.rec, winner = d.winner;
+    if (d.needConfirm){
+      return '<div class="card" style="margin-top:12px;border:2px solid var(--bad)"><strong>要確認：</strong>' +
+        (loser.court ? "コート" + loser.court + " の " : "") + esc(dupMatchLabel(winner.mid)) + " と " + esc(dupMatchLabel(loser.mid)) +
+        " が両方始まっています。審判に確認してください。" +
+        '<div style="margin-top:8px"><button class="btn ghost small" style="min-height:44px" onclick="resolveDup(\'' + winner.mid + '\',' + winner.t + ',true)">' + esc(dupMatchLabel(winner.mid)) + 'を取り消す</button> ' +
+        '<button class="btn ghost small" style="min-height:44px" onclick="resolveDup(\'' + loser.mid + '\',' + loser.t + ',true)">' + esc(dupMatchLabel(loser.mid)) + 'を取り消す</button></div></div>';
+    }
+    var text = d.rule === "A"
+      ? "同じ試合（" + dupMatchLabel(loser.mid) + "）が2つのコートに入っていました。先に入った" + (winner.court ? " コート" + winner.court : "") + " を有効にし、" + (loser.court ? "コート" + loser.court : "もう一方") + " は空き扱いにしています。"
+      : (loser.court ? "コート" + loser.court : "同じコート") + "に2つの試合が入っていました。先に入った " + dupMatchLabel(winner.mid) + " を有効にし、" + dupMatchLabel(loser.mid) + " は待機に戻しています。";
+    return '<div class="card" style="margin-top:12px;border:2px solid #dd8800"><strong>重複の警告：</strong>' + esc(text) +
+      '<div style="margin-top:8px"><button class="btn small" style="min-height:44px" onclick="resolveDup(\'' + loser.mid + '\',' + loser.t + ',false)">整理する</button></div></div>';
+  }).join("");
 }
 // --- live progression board (dispatch-style) ---
 var _liveTimer = null;
@@ -9647,6 +11171,21 @@ function refPickRow(ev, m, meta){
     '<span class="qnames">' + esc(playerName(ev, pl.p1)) + ' <span class="mini">vs</span> ' + esc(playerName(ev, pl.p2)) + '</span>' +
     '<button class="btn small" style="min-height:44px" onclick="openReferee(\'' + ev.id + '\',\'' + m.id + '\')">審判モードで数える</button></div>';
 }
+// Batch 14: board warnings for input-device churn and legacy
+// devices still counting a leased match.
+function leaseWarningsHTML(){
+  if (VIEWER || !canEdit()) return "";
+  var rows = [];
+  Object.keys(state.liveScore || {}).forEach(function(mid){
+    var rec = state.liveScore[mid];
+    if (!rec || !rec.lease) return;
+    if ((rec.lease.sw || 0) >= 3) rows.push(impactMatchLabel(mid) + " は入力端末が" + rec.lease.sw + "回切り替わりました。点数を確認してください");
+    if (_oldVerWarn[mid]) rows.push(impactMatchLabel(mid) + " は古いバージョンの端末が入力しています。点数を確認してください");
+  });
+  if (!rows.length) return "";
+  return '<div class="card" style="margin-top:12px;border:2px solid #dd8800"><h3 style="margin-top:0">配信の確認</h3>' +
+    rows.map(function(t){ return '<div style="margin:6px 0;font-weight:700">' + esc(t) + '</div>'; }).join("") + '</div>';
+}
 function vRefPick(){
   var courts = Math.max(1, (state.meta && state.meta.courts) || 1);
   var sched = buildSchedule();
@@ -9659,7 +11198,8 @@ function vRefPick(){
     if (_refCourt && cc !== _refCourt) return;
     var entry = cm.byMid[mid];
     if (!entry) return;
-    rows += refPickRow(evById(entry.match.evId), entry.match, '試合中 ・ コート' + cc);
+    rows += refPickRow(evById(entry.match.evId), entry.match, (liveAssigned(mid) ? '審判待ち' : '試合中') + ' ・ コート' + cc +
+      (leaseOtherAlive(mid) ? ' ・ 別の端末で入力中' : (leaseStatus(mid) === "stopped" ? ' ・ 入力は止まっています' : "")));
   });
   sched.filter(schedReady).forEach(function(x){
     if (state.live && state.live[x.match.id]) return;
@@ -9670,7 +11210,7 @@ function vRefPick(){
 }
 function vLive(){
   if (_liveTimer) clearTimeout(_liveTimer);
-  _liveTimer = setTimeout(function(){ if (view === "live") render(); }, 30000);
+  _liveTimer = setTimeout(function(){ if (view === "live") render(); }, holdActive() ? 1000 : 30000);
   var sched = buildSchedule();
   var byMid = {}; sched.forEach(function(x){ byMid[x.match.id] = x; });
   var courts = Math.max(1, state.meta.courts || 4);
@@ -9678,6 +11218,9 @@ function vLive(){
   h += boardProgressHTML();
   var dens = courts <= 4 ? "cgd0" : courts <= 8 ? "cgd1" : courts <= 12 ? "cgd2" : "cgd3";
   var cm = courtLiveMap(sched, courts);
+  h += dupWarningHTML(cm);
+  h += leaseWarningsHTML();
+  h += voidedCardHTML();
   var liveMids = cm.liveMids, shownOnCourt = cm.shownOnCourt, courtOf = cm.courtOf;
   h += '<div class="courtgrid ' + dens + '">';
   for (var c = 1; c <= courts; c++){
@@ -9686,19 +11229,30 @@ function vLive(){
     if (cur){
       var mins = liveElapsedMin(cur.match.id);
       var cev = evById(cur.match.evId);
-      h += vsHTML(cev, cur.match, "live", '<i class="livedot">●</i> 試合中') +
-        '<div class="vsfoot" style="border-top:0;padding-left:2px"><span class="vselap">' + mins + '</span><span style="font-weight:700">分経過</span>' +
+      var asg = liveAssigned(cur.match.id);
+      var pend = _livePendingCourt[c];
+      h += vsHTML(cev, cur.match, "live", asg ? (VIEWER ? '<i class="livedot">●</i> まもなく開始' : '<i class="livedot">●</i> コート' + c + 'に入りました（審判待ち）') : '<i class="livedot">●</i> 試合中') +
+        (pend && !VIEWER ? '<div class="mini" style="margin-top:6px;font-weight:700">' + (Date.now() - pend.since > 5000 ? "確認中です。このまま待ってください" : "コート" + c + "に入れています…") + '</div>' : "") +
+        '<div class="vsfoot" style="border-top:0;padding-left:2px"><span class="vselap">' + mins + '</span><span style="font-weight:700">' + (asg ? "分（審判待ち）" : "分経過") + '</span>' +
         (VIEWER ? "" :
-        '<button class="btn" style="margin-left:auto" onclick="jumpMatch(\'' + cur.match.id + '\')">結果を入れる</button>' +
-        '<button class="btn ghost" style="margin-left:8px;white-space:nowrap" onclick="cancelMatch(\'' + cur.match.id + '\')">開始を取消</button>') + '</div>' +
+        '<button class="btn" style="margin-left:auto" ' + (pend ? "disabled " : "") + 'onclick="jumpMatch(\'' + cur.match.id + '\')">結果を入れる</button>' +
+        (asg ? '<button class="btn ghost" style="margin-left:8px;white-space:nowrap" ' + (pend ? "disabled " : "") + 'onclick="hqBeginMatch(\'' + cur.match.id + '\')">試合開始にする</button>' : "") +
+        '<button class="btn ghost" style="margin-left:8px;white-space:nowrap" ' + (pend ? "disabled " : "") + 'onclick="cancelMatch(\'' + cur.match.id + '\')">開始を取消</button>') + '</div>' +
         pendingBarHTML(cur.match.id) +
-        (VIEWER ? "" : '<div style="margin-top:6px"><button class="btn ghost small" style="min-height:40px" onclick="openReferee(\'' + cev.id + "','" + cur.match.id + '\')">審判モードで数える</button></div>');
+        (VIEWER ? "" : '<div style="margin-top:6px"><button class="btn ghost small" style="min-height:40px" ' + (pend ? "disabled " : "") + 'onclick="openReferee(\'' + cev.id + "','" + cur.match.id + '\')">審判モードで数える</button></div>');
+    } else if (_livePendingCourt[c] && !VIEWER) {
+      h += '<div style="font-weight:700;margin:6px 0">コート' + c + 'に入れています…</div><div class="mini">' + (Date.now() - _livePendingCourt[c].since > 5000 ? "確認中です。このまま待ってください" : "サーバーの確認を待っています") + '</div>';
     } else {
       var nxt = nextOnCourt(sched, c);
       if (nxt){
         var nev = evById(nxt.match.evId);
+        var hold = VIEWER ? null : holdFor(nxt.match.id);
         h += (VIEWER ? "" : '<div draggable="true" ondragstart="boardDragStart(event,\'' + nxt.match.id + '\')">') + vsHTML(nev, nxt.match, "next", (isMultiDay() ? esc(dayShort(nxt.day)) + " " : "") + esc(nxt.time) + " 開始予定") + (VIEWER ? "" : '</div>') +
-          (VIEWER ? "" : '<div style="margin-top:8px"><button class="btn" style="min-height:46px" onclick="startMatch(\'' + nxt.match.id + '\',' + c + ')">▶ このコートで開始</button></div>');
+          (VIEWER ? "" : hold
+            ? '<div style="margin-top:8px;padding:10px;border:2px solid #dd8800;background:#fff8e1"><strong>確定直後のため、あと' + hold.remainSec + '秒待っています（訂正できます）</strong>' +
+              '<div class="mini">この試合は、たった今確定した結果で対戦者が決まりました。間違いに気づいたら今のうちに直してください。</div>' +
+              '<div style="margin-top:8px"><button class="btn" style="min-height:46px" onclick="holdPlaceNow(\'' + nxt.match.id + '\',' + c + ')">今すぐ入れる</button></div></div>'
+            : '<div style="margin-top:8px"><button class="btn" style="min-height:46px" onclick="startMatch(\'' + nxt.match.id + '\',' + c + ')">▶ このコートで開始（次の試合を入れる）</button></div>');
       }
       else h += '<div style="font-weight:700;margin:6px 0;color:var(--sub)">空き</div><div class="mini">入れる試合はありません</div>';
     }
@@ -9710,7 +11264,7 @@ function vLive(){
     h += '<div style="margin-top:14px"><h3 style="margin-top:0">試合中（その他）</h3>' + orphans.map(function(mid){
       var f = findMatchGlobal(mid); if (!f) return "";
       var mins = Math.max(0, Math.round((Date.now() - state.live[mid]) / 60000));
-      return vsHTML(f.ev, f.m, "live", '<i class="livedot">●</i> 試合中 ' + mins + '分' + (courtOf[mid] ? ' ・ コート' + courtOf[mid] : "")) +
+      return vsHTML(f.ev, f.m, "live", '<i class="livedot">●</i> ' + (liveAssigned(mid) ? (VIEWER ? "まもなく開始" : "審判待ち") : "試合中 " + mins + "分") + (courtOf[mid] ? ' ・ コート' + courtOf[mid] : "")) +
         pendingBarHTML(mid) +
         (VIEWER ? "" : '<div style="margin-top:6px"><button class="btn small" style="min-height:42px" onclick="jumpMatch(\'' + mid + '\')">結果を入れる</button> ' +
         '<button class="btn ghost small" style="min-height:42px" onclick="openReferee(\'' + f.ev.id + "','" + mid + '\')">審判モード</button> ' +
@@ -9722,7 +11276,7 @@ function vLive(){
     openMids.sort(function(a, b){ var sa = byMid[a], sb = byMid[b]; return ((sa ? sa.day : 9) - (sb ? sb.day : 9)) || ((sa ? sa.slot : 999) - (sb ? sb.slot : 999)); });
     h += '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">オープン試合</h3><div class="sub">不戦勝になった枠のオープン試合です。公式結果・順位には入りません。</div>' + openMids.map(function(mid){
       var f = findMatchGlobal(mid); var o = state.open[mid]; var sx = byMid[mid];
-      var isLive = !!(state.live && state.live[mid] && !o.winner);
+      var isLive = !!effLiveRec(mid) && !o.winner;
       var mins = isLive ? Math.max(0, Math.round((Date.now() - state.live[mid]) / 60000)) : 0;
       return '<div class="qrow"><span class="qmeta">' + (sx ? (isMultiDay() ? esc(dayShort(sx.day)) + " " : "") + esc(sx.time) + " ・ " + (liveCourt(mid) || sx.court) + "コート" : "時刻未定") + " ・ " + esc(f.ev.name) + '</span>' +
         '<span class="qnames2"><span class="qside">' + nameLinesHTML(playerName(f.ev, o.a)) + '</span><i>vs</i><span class="qside">' + nameLinesHTML(playerName(f.ev, o.b)) + '</span></span>' +
@@ -9741,6 +11295,7 @@ function vLive(){
     (queue.length ? queue.map(function(x){
       var ev = evById(x.match.evId); var pl = matchPlayers(ev, x.match, null);
       return '<div class="qrow"' + (VIEWER ? "" : ' draggable="true" ondragstart="boardDragStart(event,\'' + x.match.id + '\')"') + '><span class="qmeta">' + (isMultiDay() ? esc(dayShort(x.day)) + " " : "") + esc(x.time) + " ・ コート" + x.court + " ・ " + esc(ev.name) + '</span>' +
+        (!VIEWER && holdFor(x.match.id) ? '<span class="chip lower">確定直後・あと' + holdFor(x.match.id).remainSec + '秒</span>' : "") +
         '<span class="qnames2"><span class="qside">' + nameLinesHTML(playerName(ev, pl.p1)) + '</span><i>vs</i><span class="qside">' + nameLinesHTML(playerName(ev, pl.p2)) + '</span></span>' +
         (VIEWER ? "" : '<button class="btn small qstart" onclick="pickCourtAndStart(\'' + x.match.id + '\')">▶ 開始</button>' +
         '<button class="linkbtn" onclick="openReferee(\'' + ev.id + "','" + x.match.id + '\')">審判</button>') + '</div>';
@@ -9796,7 +11351,7 @@ function playerSearchResultsHTML(){
       var r = state.results[m.id];
       var sx = sm[m.id];
       var when = sx ? (isMultiDay() ? dayShort(sx.day) + " " : "") + sx.time + " ・ " + sx.court + "コート" : "時刻未定";
-      var stat = r && r.winner ? (r.winner === p.id ? "勝ち " : "負け ") + (r.score || "") : (state.live && state.live[m.id] ? "試合中" : "予定");
+      var stat = r && r.winner ? (r.winner === p.id ? "勝ち " : "負け ") + (r.score || "") : (effLiveRec(m.id) ? (liveAssigned(m.id) ? (VIEWER ? "まもなく開始" : "審判待ち") : "試合中") : "予定");
       return '<div class="qrow"><span class="qmeta">' + esc(when) + '</span>' +
         '<span class="qnames">vs ' + esc(opp ? playerName(ev, opp) : "未定") + '</span>' +
         '<span class="mini">' + esc(stat) + '</span>' +
@@ -10291,6 +11846,9 @@ function vConfig(){
     '<div class="mini">進行ボードの「空いたら自動で入れる」と同じ設定です。結果が入ってコートが空くと、予定順の次の試合を自動で開始します（その選手が別のコートで試合中のときは入れません）。</div>' +
     '<label style="display:block;margin:12px 0 0"><input type="checkbox" id="cf-signoff"' + (state.meta.signOff ? " checked" : "") + ' style="width:20px;height:20px;vertical-align:-4px"> 審判の結果を本部のサインで確定する（サイン受領）</label>' +
     '<div class="mini">ONにすると、審判モードで入れた結果はすぐには確定せず、進行ボードの「サイン待ち」で本部が「確定（サイン受領）」を押して初めて記録されます。</div>' +
+    '<label class="f" style="margin-top:12px">結果確定から次の試合を自動投入しない時間（秒・0〜180）</label>' +
+    '<input type="number" id="cf-holdsec" min="0" max="180" value="' + holdSecVal() + '">' +
+    '<div class="mini">確定直後に間違いに気づいて直せるよう、その結果で対戦者が決まった試合だけ自動投入を待ちます（関係ない試合は通常どおり入ります）。0で無効。待っている間は進行ボードの空きコートに残り時間が出て、「今すぐ入れる」で待たずに入れられます。</div>' +
     '<div style="margin-top:12px"><button class="btn ghost" onclick="go(\'refqr\')">審判QR一覧を開く</button></div>' +
     '<div style="margin-top:12px"><button class="btn" onclick="saveMeta()">保存</button></div>');
   h += cfgSection("share", "共有リンク", shareSectionHTML(link));
@@ -10339,7 +11897,7 @@ function vConfig(){
   return h;
 }
 function auditKindLabel(kind){
-  var map = { "result.set": "結果入力", "result.clear": "結果取消", "live.set": "試合開始", "live.clear": "開始取消", "config.replace": "設定変更", "state.replace": "データ置換" };
+  var map = { "result.set": "結果入力", "result.clear": "結果取消", "live.set": "試合開始", "live.start": "コート割当・開始", "live.clear": "開始取消", "config.replace": "設定変更", "state.replace": "データ置換" };
   return map[kind] || kind || "";
 }
 function auditHistoryHTML(){
@@ -10393,7 +11951,7 @@ function duplicateTournament(){
   var evs = JSON.parse(JSON.stringify(state.events));
   evs.forEach(function(ev){ ev.blocks = null; ev.manualRank = {}; });
   var _rb = resultsSnapshot();
-  state.events = evs; state.results = {}; state.live = {}; state.liveCourt = {}; state.open = {};
+  state.events = evs; state.results = {}; state.live = {}; state.liveCourt = {}; state.liveMeta = {}; state.open = {}; state.voided = []; state.pending = {}; state.liveScore = {};
   commitResultDiff(_rb);
   touchConfig(); go("home");
 }
@@ -10408,6 +11966,7 @@ function saveMeta(){
   var nt = document.getElementById("cf-notice"); if (nt) state.meta.notice = nt.value;
   var af = document.getElementById("cf-autoflow"); if (af) state.meta.autoFlow = !!af.checked;
   var so = document.getElementById("cf-signoff"); if (so) state.meta.signOff = !!so.checked;
+  var hs = document.getElementById("cf-holdsec"); if (hs) state.meta.holdSec = Math.max(0, Math.min(180, Math.round(+hs.value || 0)));
   state.meta.courts = Math.max(1, +document.getElementById("cf-courts").value || 4);
   state.meta.start = document.getElementById("cf-start").value || "09:30";
   state.meta.interval = Math.max(5, +document.getElementById("cf-interval").value || 12);
