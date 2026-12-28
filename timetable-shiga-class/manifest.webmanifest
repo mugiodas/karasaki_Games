@@ -1,0 +1,26 @@
+{
+  "name": "第78回滋賀県クラス別選手権 共有タイムテーブル",
+  "short_name": "クラス別TT",
+  "description": "全976試合の共有タイムテーブル。勝敗とスコアをみんなで入力",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0e2242",
+  "theme_color": "#0e2242",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
