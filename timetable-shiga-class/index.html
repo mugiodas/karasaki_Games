@@ -834,12 +834,7 @@ function viewBracket(res, flags){
     if ($("f-cls").value && $("f-cls").value !== cls) return;
     var g = bracketGroups(cls, block);
     if (!g || !venueHit(g.fin)) return;
-    if (App.karaOnly){
-      var has = DATA.matches.some(function(m){
-        return m.cls === cls && m.block === block && flags[m.code].poss;
-      });
-      if (!has) return;
-    }
+    // トーナメント表は全ブロック表示（唐崎だけフィルターは適用しない）
     if (query()){
       var q = query().replace(/\s+/g, "");
       var qhit = DATA.matches.some(function(m){
@@ -857,7 +852,8 @@ function viewBracket(res, flags){
     }
   });
   if (!any) h += '<div class="empty">該当するトーナメント表がありません</div>';
-  return h;
+  var shown = (h.match(/class="bkwrap"/g) || []).length;
+  return '<div class="sec">トーナメント表 全' + groups.length + 'ブロック中 ' + shown + 'ブロック表示<span class="cnt">唐崎だけは適用されません</span></div>' + h;
 }
 function viewHistory(res, ranks){
   var eff = effectiveEntries(App.state.entries).slice().reverse();
