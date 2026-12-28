@@ -123,6 +123,22 @@ nav.bottom button{flex:1; border:none; background:none; font-family:inherit; fon
 .bbox .brow.lbl{color:var(--mut); font-weight:600;}
 .bbox .brow.win{color:var(--green);}
 .bbox .brow.lose{color:#9aa7ba; text-decoration:line-through;}
+
+/* 罫線チャート（大会運営アプリと同じ形式） */
+.bkwrap{overflow-x:auto; background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:4px 0 8px; margin-bottom:10px; -webkit-overflow-scrolling:touch;}
+.bkstage{position:relative;}
+.bkstage svg{display:block;}
+.bkstage svg path{fill:none; stroke:#c7c7c1; stroke-width:1.5;}
+.bkstage svg path.bkr{stroke:#d81f36; stroke-width:2.6;}
+.bkstage svg text{font-family:inherit;}
+.bknm{font-size:12.5px; font-weight:700; fill:var(--ink);}
+.bknm.kz{fill:#8a5a00;}
+.bkaffT{font-size:10.5px; font-weight:600; fill:var(--mut);}
+.bkadv{font-size:11px; font-weight:800; fill:var(--ink);}
+.bkplace{font-size:9.5px; font-weight:600; fill:#93a3ba;}
+.bkhd{font-size:12px; font-weight:800; fill:var(--ink); letter-spacing:.1em;}
+.bkwin{font-size:11px; font-weight:800; fill:#d81f36;}
+.bkhit{fill:transparent; cursor:pointer;}
 .bchamp{text-align:center; font-weight:800; color:var(--navy); font-size:13px; margin-top:6px;}
 .bchamp .cname{color:var(--green); font-size:15px;}
 nav.bottom button .ic{display:block; font-size:17px; line-height:1.2;}
@@ -708,6 +724,103 @@ function bboxHtml(m, fl){
   });
   return h + '</div>';
 }
+
+function chartHtml(cls, block, res, flags){
+  // 大会運営アプリと同じ罫線チャート: 左端に出場者名、勝つと線が右へ伸び、
+  // 線の上に勝者名、勝ち上がりの線は赤。見るだけ（入力はカード表示から）。
+  var ms = DATA.matches.filter(function(m){ return m.cls === cls && m.block === block; });
+  if (!ms.length) return "";
+  var fin = null;
+  ms.forEach(function(m){ if (m.final) fin = m; });
+  var maxDepth = Math.max.apply(null, ms.map(function(m){ return m.depth; }));
+  var doubles = cls.charAt(1) === "D";
+  var HEAD = 28, ROWH = doubles ? 38 : 30, NAMEW = doubles ? 196 : 172, COLW = 138;
+  var parentMap = {};
+  ms.forEach(function(m){
+    m.slots.forEach(function(s2, i){ if (s2[0] === "w") parentMap[s2[1]] = m; });
+  });
+  var posY = {}, leaves = [], leafOf = {};
+  function layout(m){
+    if (posY[m.code] != null) return posY[m.code];
+    posY[m.code] = 0;
+    function sideY(s2, side){
+      if (s2[0] === "w" && MATCH[s2[1]]) return layout(MATCH[s2[1]]);
+      var idx = leaves.length;
+      leaves.push({name: s2[1], team: s2[2]});
+      leafOf[m.code + "|" + side] = idx;
+      return idx + 0.5;
+    }
+    var y = (sideY(m.slots[0], 0) + sideY(m.slots[1], 1)) / 2;
+    posY[m.code] = y; return y;
+  }
+  layout(fin);
+  function barX(d){ return NAMEW + d * COLW + 72; }
+  function nodeY(m){ return HEAD + posY[m.code] * ROWH; }
+  function rowY(i){ return HEAD + (i + 0.5) * ROWH; }
+  function entryOf(m, side){
+    var s2 = m.slots[side];
+    if (s2[0] === "w" && MATCH[s2[1]]) return {x: barX(MATCH[s2[1]].depth), y: nodeY(MATCH[s2[1]])};
+    var li = leafOf[m.code + "|" + side];
+    return li == null ? null : {x: NAMEW, y: rowY(li)};
+  }
+  function endX(m){
+    var pm = parentMap[m.code];
+    return pm ? barX(pm.depth) : barX(maxDepth) + 68;
+  }
+  function nameTspans(name, team, x, y, cls2){
+    var lines = String(name || "").split("・");
+    var out = "";
+    lines.forEach(function(ln, i){
+      out += '<text class="' + cls2 + '" x="' + x + '" y="' + (y + i * 14) + '">' + esc(ln) +
+        (i === lines.length - 1 && team ? '<tspan class="bkaffT">（' + esc(team) + '）</tspan>' : "") + '</text>';
+    });
+    return out;
+  }
+  var gray = "", red = "", txt = "", hits = "";
+  ms.forEach(function(m){
+    var bx = barX(m.depth), ny = nodeY(m);
+    var e1 = entryOf(m, 0), e2 = entryOf(m, 1);
+    var d = "";
+    if (e1) d += "M" + e1.x + " " + e1.y + " H" + bx;
+    if (e2) d += "M" + e2.x + " " + e2.y + " H" + bx;
+    if (e1 && e2) d += "M" + bx + " " + e1.y + " V" + e2.y;
+    d += "M" + bx + " " + ny + " H" + endX(m);
+    gray += '<path d="' + d + '"/>';
+    var rm = flags[m.code].rm;
+    if (rm.decided !== null){
+      var e = entryOf(m, rm.decided);
+      if (e) red += '<path class="bkr" d="M' + e.x + " " + e.y + " H" + bx + " V" + ny + " H" + endX(m) + '"/>';
+      var win = rm.slots[rm.decided];
+      if (win && win.name){
+        var lines = String(win.name).split("・").length;
+        var wy = ny - 5 - (lines - 1) * 14;
+        if (m.final){
+          txt += '<text class="bkadv" x="' + (bx + 5) + '" y="' + wy + '"><tspan class="bkwin">優勝 </tspan></text>';
+          txt += nameTspans(win.name, win.team, bx + 42, wy, "bkadv");
+        } else {
+          txt += nameTspans(win.name, win.team, bx + 5, wy, "bkadv");
+        }
+      }
+    }
+    txt += '<text class="bkplace" x="' + (bx + 5) + '" y="' + (ny + 13) + '">' +
+      esc(m.code + " " + m.court + "コート " + m.order + "巡目" + (m.time ? " " + m.time + "ごろ" : "")) + '</text>';
+    hits += '<rect class="bkhit" data-jump="' + esc(m.code) + '" x="' + (bx - 34) + '" y="' + (ny - ROWH / 2) +
+      '" width="120" height="' + ROWH + '"/>';
+  });
+  var W = barX(maxDepth) + 320, H = HEAD + leaves.length * ROWH + 10;
+  for (var d2 = 0; d2 <= maxDepth; d2++){
+    var lab = d2 === maxDepth ? "決勝" : (d2 === maxDepth - 1 ? "準決勝" : (d2 === maxDepth - 2 ? "準々決勝" : (d2 + 1) + "回戦"));
+    txt += '<text class="bkhd" x="' + (NAMEW + d2 * COLW + COLW / 2) + '" y="18" text-anchor="middle">' + lab + '</text>';
+  }
+  leaves.forEach(function(lf, i){
+    var kz = lf.team && lf.team.indexOf(TEAM) >= 0;
+    if (kz) txt += '<rect x="0" y="' + (rowY(i) - ROWH / 2 + 2) + '" width="' + NAMEW + '" height="' + (ROWH - 4) + '" fill="#fff4cf"/>';
+    var lines = String(lf.name || "").split("・").length;
+    txt += nameTspans(lf.name, lf.team, 4, rowY(i) + 4 - (lines - 1) * 7, "bknm" + (kz ? " kz" : ""));
+  });
+  return '<div class="bkwrap"><div class="bkstage" style="width:' + W + 'px;height:' + H + 'px">' +
+    '<svg width="' + W + '" height="' + H + '">' + gray + red + txt + hits + '</svg></div></div>';
+}
 function viewBracket(res, flags){
   var h = "", any = false;
   var groups = [];
@@ -736,16 +849,8 @@ function viewBracket(res, flags){
     }
     any = true;
     h += '<div class="sec">' + esc(CATNAME[cls] || cls) + ' ' + block + 'ブロック<span class="cnt">' +
-      esc(dateShort(g.fin) + " " + venueShort(g.fin)) + '／タップで試合カードへ</span></div>';
-    h += '<div class="bracket">';
-    g.cols.left.forEach(function(col){
-      h += '<div class="bcol left">' + col.map(function(m){ return bboxHtml(m, flags[m.code]); }).join("") + '</div>';
-    });
-    h += '<div class="bcol final">' + bboxHtml(g.fin, flags[g.fin.code]) + '</div>';
-    for (var d = g.cols.right.length - 1; d >= 0; d--){
-      h += '<div class="bcol right">' + g.cols.right[d].map(function(m){ return bboxHtml(m, flags[m.code]); }).join("") + '</div>';
-    }
-    h += '</div>';
+      esc(dateShort(g.fin) + " " + venueShort(g.fin)) + '／線のタップで試合カードへ</span></div>';
+    h += chartHtml(cls, block, res, flags);
     var frm = flags[g.fin.code].rm;
     if (frm.decided !== null && frm.slots[frm.decided].name){
       h += '<div class="bchamp">ブロック優勝：<span class="cname">' + esc(frm.slots[frm.decided].name) + '</span></div>';
