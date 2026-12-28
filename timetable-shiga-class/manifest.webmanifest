@@ -1,7 +1,7 @@
 {
-  "name": "第78回滋賀県クラス別選手権 共有タイムテーブル",
-  "short_name": "クラス別TT",
-  "description": "全976試合の共有タイムテーブル。勝敗とスコアをみんなで入力",
+  "name": "Karasaki Progress",
+  "short_name": "Karasaki Progress",
+  "description": "唐崎ジュニアの大会進捗管理。全976試合の共有タイムテーブル、勝敗とスコアをみんなで入力",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",

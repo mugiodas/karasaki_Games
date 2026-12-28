@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>共有タイムテーブル</title>
+<title>Karasaki Progress</title>
 <meta name="theme-color" content="#0e2242" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="クラス別TT" />
+<meta name="apple-mobile-web-app-title" content="Karasaki Progress" />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="icon.svg" />
@@ -1109,8 +1109,9 @@ function syncVtabs(){
   });
 }
 (function init(){
-  $("h-title").textContent = DATA.meta.title + " 共有タイムテーブル";
-  $("h-meta").textContent = DATA.meta.dateLabel + " ｜ " + DATA.meta.venue + " ｜ " + TEAM + "の試合をみんなで入力";
+  $("h-title").textContent = DATA.meta.title;
+  document.title = "Karasaki Progress｜" + DATA.meta.title;
+  $("h-meta").textContent = "Karasaki Progress ｜ " + DATA.meta.dateLabel + " ｜ " + DATA.meta.venue + " ｜ " + TEAM + "の試合をみんなで入力";
   var vt = $("vtabs");
   var allBtn = document.createElement("button");
   allBtn.setAttribute("data-venue", ""); allBtn.type = "button"; allBtn.textContent = "すべて";
