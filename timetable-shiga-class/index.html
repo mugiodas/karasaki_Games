@@ -133,18 +133,18 @@ nav.bottom button{flex:1; border:none; background:none; font-family:inherit; fon
 .bbox .brow.lose{color:#9aa7ba; text-decoration:line-through;}
 
 /* 罫線チャート（大会運営アプリと同じ形式） */
-.bkwrap{overflow-x:auto; background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:4px 0 8px; margin-bottom:10px; -webkit-overflow-scrolling:touch;}
+.bkwrap{content-visibility:auto; contain-intrinsic-size:auto 600px; overflow-x:auto; background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:4px 0 8px; margin-bottom:10px; -webkit-overflow-scrolling:touch;}
 .bkstage{position:relative;}
 .bkstage svg{display:block;}
 .bkstage svg path{fill:none; stroke:#c7c7c1; stroke-width:1.5;}
 .bkstage svg path.bkr{stroke:#d81f36; stroke-width:2.6;}
 .bkstage svg text{font-family:inherit;}
-.bknm{font-size:12.5px; font-weight:700; fill:var(--ink);}
+.bknm{font-size:13px; font-weight:700; fill:var(--ink);}
 .bknm.kz{fill:#8a5a00;}
 .bkaffT{font-size:10.5px; font-weight:600; fill:var(--mut);}
 .bkadv{font-size:11px; font-weight:800; fill:var(--ink);}
 .bksc{font-size:10.5px; font-weight:700; fill:#8a8a84;}
-.bkplace{font-size:9.5px; font-weight:600; fill:#93a3ba;}
+.bkplace{font-size:10.5px; font-weight:600; fill:#93a3ba;}
 .bkhd{font-size:12px; font-weight:800; fill:var(--ink); letter-spacing:.1em;}
 .bkwin{font-size:11px; font-weight:800; fill:#d81f36;}
 .bkhit{fill:transparent; cursor:pointer;}
@@ -169,6 +169,9 @@ nav.bottom button{flex:1; border:none; background:none; font-family:inherit; fon
 .btn-save{border:none; background:var(--blue); color:#fff;}
 .btn-cancel{border:1.5px solid var(--line); background:#fff; color:var(--mut);}
 .btn-clear{border:1.5px solid var(--red); background:#fff; color:var(--red);}
+td.dim{opacity:.32;}
+.wl{font-size:10px; color:var(--mut);}
+.wl.win{color:var(--green);}
 .bchamp{text-align:center; font-weight:800; color:var(--navy); font-size:13px; margin-top:6px;}
 .bchamp .cname{color:var(--green); font-size:15px;}
 nav.bottom button .ic{display:block; font-size:17px; line-height:1.2;}
@@ -248,6 +251,53 @@ function normalizeScore(t){
   if (!t) return "";
   if (!/^[0-9][0-9 ,\-]*$/.test(t) || t.length > 30) return null;
   return t.replace(/\s*,\s*/g, ", ").replace(/\s*-\s*/g, "-");
+}
+function conflictCodes(entries){
+  var seen = {}, out = {};
+  effectiveEntries(entries).forEach(function(e){
+    if (!e.code || (e.side !== 0 && e.side !== 1)) return;
+    if (seen[e.code] === undefined) seen[e.code] = e.side;
+    else if (seen[e.code] !== e.side) out[e.code] = true;
+  });
+  return out;
+}
+function downstreamCodes(code){
+  var out = [], queue = [code], seen = {};
+  seen[code] = true;
+  while (queue.length){
+    var cur = queue.shift();
+    DATA.matches.forEach(function(m){
+      if (seen[m.code]) return;
+      var dep = m.slots.some(function(s2){ return s2[0] === "w" && s2[1] === cur; });
+      if (dep){ seen[m.code] = true; out.push(m.code); queue.push(m.code); }
+    });
+  }
+  return out;
+}
+function sanitizeEntries(list){
+  if (!Array.isArray(list)) return [];
+  var out = [];
+  list.slice(0, 5000).forEach(function(e){
+    if (!e || typeof e.id !== "string" || e.id.length > 40) return;
+    if (typeof e.at !== "number" || !(e.at > 0)) return;
+    if (e.undo && typeof e.target === "string" && e.target.length <= 40){
+      out.push({id: e.id, undo: true, target: e.target, at: e.at}); return;
+    }
+    if (e.code && MATCH[e.code] && (e.side === 0 || e.side === 1)){
+      var ne = {id: e.id, code: e.code, side: e.side, at: e.at};
+      if (e.score && normalizeScore(e.score)) ne.score = normalizeScore(e.score);
+      out.push(ne); return;
+    }
+    if (e.scoreFor && MATCH[e.scoreFor]){
+      out.push({id: e.id, scoreFor: e.scoreFor, score: e.score ? normalizeScore(e.score) : null, at: e.at}); return;
+    }
+    if (e.rankFor && typeof e.rankFor === "string" && e.rankFor.length <= 12){
+      var ranks = null;
+      if (Array.isArray(e.ranks)) ranks = e.ranks.filter(function(n){ return typeof n === "string" && n.length <= 40; }).slice(0, 40);
+      out.push({id: e.id, rankFor: e.rankFor, ranks: ranks, at: e.at});
+    }
+  });
+  return out;
 }
 function resultsMap(entries){
   var map = {};
@@ -409,6 +459,17 @@ var ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 function toast(msg){ var t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._h); toast._h=setTimeout(function(){t.classList.remove("show");},2600); }
+function toastUndo(msg){
+  var t = $("toast");
+  t.innerHTML = "";
+  var span = document.createElement("span"); span.textContent = msg; t.appendChild(span);
+  var b = document.createElement("button"); b.type = "button"; b.textContent = "取り消す";
+  b.style.cssText = "margin-left:10px;font:inherit;font-weight:800;color:#ffd76a;background:none;border:none;cursor:pointer;padding:6px 2px;";
+  b.onclick = function(){ t.classList.remove("show"); App.undo(); };
+  t.appendChild(b);
+  t.classList.add("show"); clearTimeout(toast._h);
+  toast._h = setTimeout(function(){ t.classList.remove("show"); }, 6000);
+}
 function randStr(n){ var b=new Uint8Array(n); crypto.getRandomValues(b); var s=""; for(var i=0;i<n;i++) s+=ALPHABET[b[i]%ALPHABET.length]; return s; }
 function sha256hex(str){ return crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)).then(function(buf){ return Array.prototype.map.call(new Uint8Array(buf), function(x){ return ("0"+x.toString(16)).slice(-2); }).join(""); }); }
 function venueShort(m){ return m.venue || ""; }
@@ -418,11 +479,25 @@ function phaseLabel(m){
 }
 function phaseShort(m){ return m.roundName || ""; }
 
+function describeEntry(e){
+  if (e.rankFor){
+    var parts = e.rankFor.split("|");
+    return (CATNAME[parts[0]] || parts[0]) + " " + parts[1] + "ブロックの順位入力";
+  }
+  if (e.scoreFor) return e.scoreFor + " のスコア" + (e.score ? " " + e.score : "消去");
+  var m = MATCH[e.code];
+  if (!m) return e.code || "入力";
+  var res = resultsMap(App.state.entries);
+  var rm = resolveMatch(m, res, ranksMap(App.state.entries));
+  var s2 = rm.slots[e.side];
+  return e.code + " " + ((s2 && (s2.name || s2.label)) || "?") + " の勝ち";
+}
 var App = {
   room: DATA.meta.shared.room, key: DATA.meta.shared.key, vhash: null,
   state: {v: 1, seq: 0, entries: []},
   tab: "next", karaOnly: true, venue: "",
   client: null, connected: false, bc: null, ready: false,
+  syncGateOpen: false, pendingSync: false, publishChain: null, lastPublishedSeq: -1, gateTimer: null,
   lsKey: function(){ return "kztt_state_" + this.room; },
   saveLocal: function(){ try{ localStorage.setItem(this.lsKey(), JSON.stringify(this.state)); }catch(e){} },
   loadLocal: function(){ try{ var s = localStorage.getItem(this.lsKey()); if (s){ var st = JSON.parse(s); if (st && st.v === 1 && Array.isArray(st.entries)){ this.state = st; } } }catch(e){} },
@@ -445,25 +520,61 @@ var App = {
     var got = false;
     setTimeout(function(){ if (!got && idx + 1 < BROKERS.length){ try{ client.end(true); }catch(e){} self.connectBroker(idx + 1); } }, 10000);
     client.on("connect", function(){
-      got = true; self.connected = true; self.setConn("on", "共有中");
+      got = true; self.connected = true;
+      // 初回同期（retained受信）が終わるまでpublishしない。古い端末の上書き防止
+      self.syncGateOpen = false;
+      self.setConn("mid", "同期中…");
       client.subscribe(TOPIC_PREFIX + self.room, {qos: 1}, function(err){
-        if (!err && self.state.seq > 0) self.publish();
+        if (err) return;
+        clearTimeout(self.gateTimer);
+        self.gateTimer = setTimeout(function(){ self.openSyncGate(); }, 3500);
       });
     });
-    client.on("reconnect", function(){ self.connected = false; self.setConn("mid", "再接続中…"); });
-    client.on("offline", function(){ self.connected = false; self.setConn("mid", "再接続中…"); });
+    client.on("reconnect", function(){ self.connected = false; self.syncGateOpen = false; self.setConn("mid", "再接続中…"); });
+    client.on("offline", function(){ self.connected = false; self.syncGateOpen = false; self.setConn("mid", "再接続中…"); });
     client.on("error", function(){ self.setConn("mid", "再接続中…"); });
     client.on("message", function(topic, buf){ try{ self.receive(JSON.parse(buf.toString())); }catch(e){} });
+  },
+  openSyncGate: function(){
+    if (this.syncGateOpen) return;
+    this.syncGateOpen = true;
+    this.refreshConn();
+    if (this.pendingSync || this.state.seq > 0) this.publish();
+  },
+  refreshConn: function(){
+    if (!this.connected) return;
+    if (!this.syncGateOpen) this.setConn("mid", "同期中…");
+    else if (this.pendingSync) this.setConn("mid", "未同期（送信待ち）");
+    else this.setConn("on", "共有中");
   },
   publish: function(){
     var self = this;
     if (!this.vhash) return;
-    var stateJson = JSON.stringify(this.state);
-    sha256hex(this.vhash + "|" + this.state.seq + "|" + stateJson).then(function(proof){
-      var payload = {state: self.state, seq: self.state.seq, proof: proof};
-      if (self.bc){ try{ self.bc.postMessage(payload); }catch(e){} }
-      if (self.client && self.connected){ self.client.publish(TOPIC_PREFIX + self.room, JSON.stringify(payload), {retain: true, qos: 1}); }
-    });
+    if (!this.connected || !this.syncGateOpen){
+      this.pendingSync = true; this.refreshConn();
+      // 同一ブラウザ内の他タブへはBroadcastChannelで即時共有
+      if (this.bc){
+        var snap0 = JSON.parse(JSON.stringify(this.state));
+        sha256hex(this.vhash + "|" + snap0.seq + "|" + JSON.stringify(snap0)).then(function(proof){
+          try{ self.bc.postMessage({state: snap0, seq: snap0.seq, proof: proof}); }catch(e){}
+        });
+      }
+      return;
+    }
+    var snap = JSON.parse(JSON.stringify(this.state));
+    var run = function(){
+      if (snap.seq < self.lastPublishedSeq) return Promise.resolve();
+      return sha256hex(self.vhash + "|" + snap.seq + "|" + JSON.stringify(snap)).then(function(proof){
+        var payload = {state: snap, seq: snap.seq, proof: proof};
+        if (self.bc){ try{ self.bc.postMessage(payload); }catch(e){} }
+        if (self.client && self.connected){
+          self.client.publish(TOPIC_PREFIX + self.room, JSON.stringify(payload), {retain: true, qos: 1});
+          self.lastPublishedSeq = snap.seq;
+          if (self.state.seq === snap.seq){ self.pendingSync = false; self.refreshConn(); }
+        }
+      });
+    };
+    this.publishChain = (this.publishChain || Promise.resolve()).then(run, run);
   },
   receive: function(payload){
     if (!payload || typeof payload.seq !== "number" || !payload.state || !this.vhash) return;
@@ -471,15 +582,17 @@ var App = {
     var stateJson = JSON.stringify(payload.state);
     sha256hex(this.vhash + "|" + payload.seq + "|" + stateJson).then(function(proof){
       if (proof !== payload.proof) return;
-      var merged = mergeEntries(self.state.entries, payload.state.entries);
+      var remoteEntries = sanitizeEntries(payload.state.entries);
+      var merged = mergeEntries(self.state.entries, remoteEntries);
       var changedLocal = JSON.stringify(merged) !== JSON.stringify(self.state.entries);
-      var differsRemote = JSON.stringify(merged) !== JSON.stringify(payload.state.entries);
+      var differsRemote = JSON.stringify(merged) !== JSON.stringify(remoteEntries);
       if (changedLocal){
         self.state = {v: 1, seq: Math.max(self.state.seq, payload.seq), entries: merged};
         self.ready = true;
         self.saveLocal();
         render();
       }
+      self.openSyncGate();
       if (differsRemote){
         self.state.seq = Math.max(self.state.seq, payload.seq) + 1;
         self.saveLocal();
@@ -499,14 +612,38 @@ var App = {
     this.state.entries.push(e);
     this.state.seq += 1;
     this.saveLocal(); this.publish(); render();
-    toast((s.name || s.label || "その側") + " の勝ち（" + code + "）を共有しました");
+    toastUndo((s.name || s.label || "その側") + " の勝ち（" + code + "）" +
+      (this.connected && this.syncGateOpen ? "を共有しました" : "を記録しました（未同期）"));
   },
   recordScore: function(code, score){
     if (!this.ready) return;
     this.state.entries.push({id: Date.now().toString(36) + randStr(4), scoreFor: code, score: score || null, at: Date.now()});
     this.state.seq += 1;
     this.saveLocal(); this.publish(); render();
-    toast(score ? code + " のスコア " + score + " を共有しました" : code + " のスコアを消しました");
+    toast(score ? code + " のスコア " + score + (this.connected && this.syncGateOpen ? " を共有しました" : " を記録しました（未同期）")
+                : code + " のスコアを消しました");
+  },
+  correctWinner: function(code, side, score){
+    if (!this.ready) return;
+    var eff = effectiveEntries(this.state.entries);
+    var now = Date.now();
+    var self = this;
+    function undoEntry(e){
+      self.state.entries.push({id: Date.now().toString(36) + randStr(4), undo: true, target: e.id, at: now});
+    }
+    // 対象試合の結果（競合分含む）をすべて戻す
+    eff.forEach(function(e){ if (e.code === code) undoEntry(e); });
+    // 後続試合の結果・スコアも戻す（出場者が変わるため）
+    var down = downstreamCodes(code);
+    eff.forEach(function(e){
+      if ((e.code && down.indexOf(e.code) >= 0) || (e.scoreFor && down.indexOf(e.scoreFor) >= 0)) undoEntry(e);
+    });
+    var ne = {id: Date.now().toString(36) + randStr(4), code: code, side: side, at: now + 1};
+    if (score) ne.score = score;
+    this.state.entries.push(ne);
+    this.state.seq += 1;
+    this.saveLocal(); this.publish(); render();
+    toast(code + " の勝者を訂正しました" + (down.length ? "（後続の入力も戻しました）" : ""));
   },
   undo: function(){
     var eff = effectiveEntries(this.state.entries);
@@ -515,7 +652,7 @@ var App = {
     this.state.entries.push({id: Date.now().toString(36) + randStr(4), undo: true, target: last.id, at: Date.now()});
     this.state.seq += 1;
     this.saveLocal(); this.publish(); render();
-    toast("直前の入力を取り消しました");
+    toast("取り消しました: " + describeEntry(last));
   },
   editingBlock: null, rankDraft: null,
   recordRanks: function(cls, block, names){
@@ -580,9 +717,12 @@ function cardHtml(m, fl, canInput){
     '<span class="m-place num">' + m.court + 'コート ' + m.order + '巡目' + (m.time ? ' ' + m.time + 'ごろ' : '') + '</span></div>';
   h += '<div class="vsrow">' + sideHtml(m, rm, 0, canInput) + '<span class="vsmid">vs</span>' + sideHtml(m, rm, 1, canInput) + '</div>';
   var sc = currentScores[m.code];
+  if (currentConflicts[m.code]){
+    h += '<div class="scorerow"><span class="score" style="color:var(--red);font-size:13px;">同時入力の競合があります。勝者を訂正してください</span></div>';
+  }
   if (rm.decided !== null){
     h += '<div class="scorerow">' + (sc ? '<span class="score num">' + esc(sc) + '</span>' : '<span class="score" style="color:var(--mut);font-size:12.5px;">スコア未入力</span>') +
-      (App.ready ? '<button class="btn-score" data-score="' + esc(m.code) + '" type="button">' + (sc ? "スコアを直す" : "スコアを入れる") + '</button>' : "") + '</div>';
+      (App.ready ? '<button class="btn-score" data-score="' + esc(m.code) + '" type="button">勝者・スコアを直す</button>' : "") + '</div>';
   } else if (canInput && App.ready){
     h += '<div class="tapnote">勝った選手（または枠）をタップすると全員に共有されます</div>';
     h += '<div class="scorerow"><button class="btn-score" data-score="' + esc(m.code) + '" type="button">スコアも入れる</button></div>';
@@ -667,11 +807,13 @@ function viewGrid(res, flags){
         var fl = flags[m.code], rm = fl.rm;
         var cls = fl.kz ? "kz" : (fl.poss ? "poss" : "");
         if (rm.decided !== null) cls += " decided";
+        if (!matchHit(m, fl)) cls += " dim";
         h += '<td class="' + cls + '" data-jump="' + esc(m.code) + '"><span class="code num">' + esc(m.code) + '</span>';
         rm.slots.forEach(function(s, i){
           if (s.name){
             var wc = rm.decided === null ? "" : (rm.decided === i ? " win" : " lose");
-            h += '<span class="who' + wc + '">' + esc(dispName(s.name)) + '</span>';
+            h += '<span class="who' + wc + '">' + esc(dispName(s.name)) +
+              (rm.decided === null ? "" : (rm.decided === i ? ' <b class="wl win">勝</b>' : ' <b class="wl">敗</b>')) + '</span>';
           } else {
             h += '<span class="lbl">' + esc(s.label || "未定") + '</span>';
           }
@@ -921,7 +1063,9 @@ function viewBracket(res, flags){
 }
 function viewHistory(res, ranks){
   var eff = effectiveEntries(App.state.entries).slice().reverse();
-  var h = '<button class="btn-undo' + (eff.length ? "" : " hidden") + '" id="btn-undo" type="button">直前の入力を1つ取り消す</button>';
+  var h = '<button class="btn-undo' + (eff.length ? "" : " hidden") + '" id="btn-undo" type="button">' +
+    (eff.length ? "直前の入力を取り消す: " + esc(describeEntry(eff[0])) : "") + '</button>' +
+    '<button class="btn-undo" id="btn-export" type="button" style="border-color:var(--navy);color:var(--navy);">記録をファイルに保存（バックアップ）</button>';
   if (!eff.length) h += '<div class="empty">まだ結果が入力されていません</div>';
   eff.forEach(function(e){
     var d = new Date(e.at);
@@ -945,11 +1089,16 @@ function viewHistory(res, ranks){
   return h;
 }
 var currentScores = {};
+var currentConflicts = {};
 function render(){
   var res = resultsMap(App.state.entries);
   currentScores = scoresMap(App.state.entries);
+  currentConflicts = conflictCodes(App.state.entries);
   var ranks = ranksMap(App.state.entries);
-  var flags = allFlags(res, ranks);
+  var flags;
+  var flagKey = App.state.seq + "|" + App.state.entries.length;
+  if (render._flagKey === flagKey && render._flags) flags = render._flags;
+  else { flags = allFlags(res, ranks); render._flagKey = flagKey; render._flags = flags; }
   var eff = effectiveEntries(App.state.entries);
   var cb = $("count-badge");
   cb.textContent = "結果 " + eff.filter(function(e){ return !!e.code; }).length + "件入力済み";
@@ -983,6 +1132,15 @@ function bindActions(){
   });
   var undo = $("btn-undo");
   if (undo) undo.addEventListener("click", function(){ App.undo(); });
+  var exp = $("btn-export");
+  if (exp) exp.addEventListener("click", function(){
+    var blob = new Blob([JSON.stringify({exportedAt: new Date().toISOString(), entries: App.state.entries}, null, 2)], {type: "application/json"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "karasaki-progress-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 3000);
+  });
   document.querySelectorAll("[data-editranks]").forEach(function(b){
     b.addEventListener("click", function(){
       var key = b.getAttribute("data-editranks");
@@ -1041,7 +1199,11 @@ function openExitModal(){
     '<div class="modal-btns"><button class="btn-cancel" id="m-exit-no" type="button">やめる</button>' +
     '<button class="btn-save" id="m-exit-yes" type="button">終了する</button></div>');
   $("m-exit-no").onclick = closeModal;
-  $("m-exit-yes").onclick = function(){ closeModal(); history.go(-2); };
+  $("m-exit-yes").onclick = function(){
+    closeModal();
+    try{ window.close(); }catch(e){}
+    setTimeout(function(){ toast("閉じない場合はホームボタンで閉じてください"); }, 400);
+  };
 }
 function openScoreModal(code){
   var m = MATCH[code]; if (!m) return;
@@ -1056,7 +1218,7 @@ function openScoreModal(code){
     return '<button type="button" data-pick="' + i + '" class="' + (Modal.side === i ? "on" : "") + '">' + esc(label) + '</button>';
   }
   showModal('<h2>' + esc(code) + ' スコア入力</h2><div class="msub">' + esc(phaseLabel(m)) + '／' +
-    m.court + 'コート ' + m.order + '巡目' + (rm.decided !== null ? '／勝者は入力済み（直すときは履歴から取り消し）' : "") + '</div>' +
+    m.court + 'コート ' + m.order + '巡目' + (rm.decided !== null ? '／勝者を変えると後続試合の入力も戻ります' : "") + '</div>' +
     '<label>勝った側</label><div class="winpick">' + pickBtn(0) + pickBtn(1) + '</div>' +
     '<label>スコア（任意）</label><input id="score-input" type="text" inputmode="numeric" autocomplete="off" placeholder="例 21-15, 21-10" value="' + esc(sc) + '" />' +
     '<div class="modal-btns"><button class="btn-cancel" id="m-cancel" type="button">やめる</button>' +
@@ -1064,7 +1226,6 @@ function openScoreModal(code){
     '<button class="btn-save" id="m-save" type="button">共有する</button></div>');
   document.querySelectorAll("[data-pick]").forEach(function(b){
     b.onclick = function(){
-      if (rm.decided !== null) return;
       Modal.side = parseInt(b.getAttribute("data-pick"), 10);
       document.querySelectorAll("[data-pick]").forEach(function(x){ x.classList.toggle("on", x === b); });
     };
@@ -1075,9 +1236,15 @@ function openScoreModal(code){
   $("m-save").onclick = function(){
     var score = normalizeScore($("score-input").value);
     if (score === null){ toast("スコアは数字と - , で入れてください（例 21-15, 21-10）"); return; }
+    if (Modal.side === null){ toast("勝った側を選んでください"); return; }
     if (rm.decided === null){
-      if (Modal.side === null){ toast("勝った側を選んでください"); return; }
       closeModal(); App.record(code, Modal.side, score);
+    } else if (Modal.side !== rm.decided || currentConflicts[code]){
+      var down = downstreamCodes(code).filter(function(c){
+        return resultsMap(App.state.entries)[c] !== undefined;
+      });
+      if (down.length && !window.confirm("勝者を変えると、後続試合 " + down.join("、") + " の入力も取り消されます。よろしいですか？")) return;
+      closeModal(); App.correctWinner(code, Modal.side, score);
     } else {
       closeModal(); App.recordScore(code, score || null);
     }
@@ -1181,7 +1348,21 @@ function syncVtabs(){
     deferredInstall.prompt();
     deferredInstall.userChoice.then(function(){ deferredInstall = null; $("chip-install").classList.add("hidden"); });
   });
+  // iOS向けにPNGアイコンを生成してapple-touch-iconに設定
+  try{
+    var img = new Image();
+    img.onload = function(){
+      try{
+        var cv = document.createElement("canvas"); cv.width = 180; cv.height = 180;
+        cv.getContext("2d").drawImage(img, 0, 0, 180, 180);
+        var link = document.querySelector('link[rel="apple-touch-icon"]');
+        if (link) link.href = cv.toDataURL("image/png");
+      }catch(e){}
+    };
+    img.src = "icon.svg";
+  }catch(e){}
   App.loadLocal();
+  App.state.entries = sanitizeEntries(App.state.entries);
   render();
   App.startSync();
 })();
